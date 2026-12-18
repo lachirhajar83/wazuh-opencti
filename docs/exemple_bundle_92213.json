@@ -1,0 +1,264 @@
+{
+  "type": "bundle",
+  "id": "bundle--167dcdc3-c443-45fc-9194-97d05621cd36",
+  "objects": [
+    {
+      "type": "marking-definition",
+      "spec_version": "2.1",
+      "id": "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82",
+      "created": "2017-01-20T00:00:00.000Z",
+      "definition_type": "tlp",
+      "name": "TLP:AMBER",
+      "definition": {
+        "tlp": "amber"
+      }
+    },
+    {
+      "type": "identity",
+      "spec_version": "2.1",
+      "id": "identity--ed4590ed-8dd3-5488-8fb0-9a8c4f0363ae",
+      "created": "2026-12-15T22:41:03.512Z",
+      "modified": "2026-12-15T22:41:03.512Z",
+      "name": "Wazuh SIEM",
+      "identity_class": "organization",
+      "description": "SIEM Wazuh du labo CTI (alertes envoyées automatiquement)."
+    },
+    {
+      "type": "identity",
+      "spec_version": "2.1",
+      "id": "identity--186af786-a5f9-5434-8a74-fcef1ecae51e",
+      "created": "2026-12-15T22:41:03.512Z",
+      "modified": "2026-12-15T22:41:03.512Z",
+      "name": "windows-sysmon",
+      "identity_class": "system",
+      "description": "Agent Wazuh 002 (10.8.0.5)",
+      "created_by_ref": "identity--ed4590ed-8dd3-5488-8fb0-9a8c4f0363ae",
+      "object_marking_refs": [
+        "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82"
+      ]
+    },
+    {
+      "type": "attack-pattern",
+      "spec_version": "2.1",
+      "id": "attack-pattern--dbc7c019-d0f9-5f00-934c-eec125456205",
+      "created": "2026-12-15T22:41:03.512Z",
+      "modified": "2026-12-15T22:41:03.512Z",
+      "name": "File System Permissions Weakness",
+      "x_mitre_id": "T1047",
+      "external_references": [
+        {
+          "source_name": "mitre-attack",
+          "external_id": "T1047",
+          "url": "https://attack.mitre.org/techniques/T1047/"
+        }
+      ],
+      "created_by_ref": "identity--ed4590ed-8dd3-5488-8fb0-9a8c4f0363ae",
+      "object_marking_refs": [
+        "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82"
+      ]
+    },
+    {
+      "type": "attack-pattern",
+      "spec_version": "2.1",
+      "id": "attack-pattern--ae16eaf9-2344-57f1-b59f-aaebc86005f1",
+      "created": "2026-12-15T22:41:03.512Z",
+      "modified": "2026-12-15T22:41:03.512Z",
+      "name": "Ingress Tool Transfer",
+      "x_mitre_id": "T1105",
+      "external_references": [
+        {
+          "source_name": "mitre-attack",
+          "external_id": "T1105",
+          "url": "https://attack.mitre.org/techniques/T1105/"
+        }
+      ],
+      "kill_chain_phases": [
+        {
+          "kill_chain_name": "mitre-attack",
+          "phase_name": "command-and-control"
+        }
+      ],
+      "created_by_ref": "identity--ed4590ed-8dd3-5488-8fb0-9a8c4f0363ae",
+      "object_marking_refs": [
+        "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82"
+      ]
+    },
+    {
+      "type": "file",
+      "id": "file--d4e1f0b4-93f5-5fd6-97bf-64ceddb167ee",
+      "name": "powershell.exe",
+      "spec_version": "2.1",
+      "x_opencti_score": 100,
+      "x_opencti_labels": [
+        "sysmon",
+        "sysmon_eid11_detections",
+        "wazuh",
+        "wazuh-rule-92213",
+        "windows"
+      ],
+      "x_opencti_created_by_ref": "identity--ed4590ed-8dd3-5488-8fb0-9a8c4f0363ae",
+      "object_marking_refs": [
+        "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82"
+      ]
+    },
+    {
+      "type": "file",
+      "id": "file--31ed2805-5c58-55c6-83c6-97a49e77fb3c",
+      "name": "splunkd.exe",
+      "spec_version": "2.1",
+      "x_opencti_score": 100,
+      "x_opencti_labels": [
+        "sysmon",
+        "sysmon_eid11_detections",
+        "wazuh",
+        "wazuh-rule-92213",
+        "windows"
+      ],
+      "x_opencti_created_by_ref": "identity--ed4590ed-8dd3-5488-8fb0-9a8c4f0363ae",
+      "object_marking_refs": [
+        "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82"
+      ]
+    },
+    {
+      "type": "user-account",
+      "id": "user-account--d8e7694e-53ab-5579-a2bb-0e4d7e0a5ff9",
+      "account_login": "DESKTOP-P4\\student",
+      "spec_version": "2.1",
+      "x_opencti_score": 100,
+      "x_opencti_labels": [
+        "sysmon",
+        "sysmon_eid11_detections",
+        "wazuh",
+        "wazuh-rule-92213",
+        "windows"
+      ],
+      "x_opencti_created_by_ref": "identity--ed4590ed-8dd3-5488-8fb0-9a8c4f0363ae",
+      "object_marking_refs": [
+        "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82"
+      ]
+    },
+    {
+      "type": "incident",
+      "spec_version": "2.1",
+      "id": "incident--ac96eefd-0153-517c-ae1b-9e2dc6c18db9",
+      "created": "2026-12-15T22:41:03.512Z",
+      "modified": "2026-12-15T22:41:03.512Z",
+      "name": "Wazuh 92213 - Executable file dropped in folder commonly used by malware - windows-sysmon [1734302463.1048576]",
+      "description": "**Règle** 92213 (niveau 15) : Executable file dropped in folder commonly used by malware\n\n**Agent** windows-sysmon (10.8.0.5)\n\n**Groupes** sysmon, sysmon_eid11_detections, windows\n\n```\n\"File created:\r\nRuleName: technique_id=T1047,technique_name=File System Permissions Weakness\r\nImage: C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\r\nTargetFilename: C:\\Users\\Public\\splunkd.exe\"\n```",
+      "first_seen": "2026-12-15T22:41:03.512Z",
+      "last_seen": "2026-12-15T22:41:03.512Z",
+      "labels": [
+        "sysmon",
+        "sysmon_eid11_detections",
+        "wazuh",
+        "wazuh-rule-92213",
+        "windows"
+      ],
+      "confidence": 50,
+      "severity": "critical",
+      "incident_type": "alert",
+      "source": "Wazuh",
+      "external_references": [
+        {
+          "source_name": "wazuh",
+          "external_id": "1734302463.1048576",
+          "description": "Règle 92213, niveau 15, agent windows-sysmon"
+        }
+      ],
+      "created_by_ref": "identity--ed4590ed-8dd3-5488-8fb0-9a8c4f0363ae",
+      "object_marking_refs": [
+        "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82"
+      ]
+    },
+    {
+      "type": "relationship",
+      "spec_version": "2.1",
+      "id": "relationship--dc7a13f8-9812-5b86-8cd1-e998988719f6",
+      "created": "2026-12-15T22:41:03.512Z",
+      "modified": "2026-12-15T22:41:03.512Z",
+      "relationship_type": "targets",
+      "source_ref": "incident--ac96eefd-0153-517c-ae1b-9e2dc6c18db9",
+      "target_ref": "identity--186af786-a5f9-5434-8a74-fcef1ecae51e",
+      "created_by_ref": "identity--ed4590ed-8dd3-5488-8fb0-9a8c4f0363ae",
+      "object_marking_refs": [
+        "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82"
+      ],
+      "confidence": 50
+    },
+    {
+      "type": "relationship",
+      "spec_version": "2.1",
+      "id": "relationship--ef94165a-082e-5d1d-8f92-09adbac7bb5b",
+      "created": "2026-12-15T22:41:03.512Z",
+      "modified": "2026-12-15T22:41:03.512Z",
+      "relationship_type": "uses",
+      "source_ref": "incident--ac96eefd-0153-517c-ae1b-9e2dc6c18db9",
+      "target_ref": "attack-pattern--dbc7c019-d0f9-5f00-934c-eec125456205",
+      "created_by_ref": "identity--ed4590ed-8dd3-5488-8fb0-9a8c4f0363ae",
+      "object_marking_refs": [
+        "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82"
+      ],
+      "confidence": 50
+    },
+    {
+      "type": "relationship",
+      "spec_version": "2.1",
+      "id": "relationship--00fa3ee8-f330-5d0b-b59c-e453acab6fa9",
+      "created": "2026-12-15T22:41:03.512Z",
+      "modified": "2026-12-15T22:41:03.512Z",
+      "relationship_type": "uses",
+      "source_ref": "incident--ac96eefd-0153-517c-ae1b-9e2dc6c18db9",
+      "target_ref": "attack-pattern--ae16eaf9-2344-57f1-b59f-aaebc86005f1",
+      "created_by_ref": "identity--ed4590ed-8dd3-5488-8fb0-9a8c4f0363ae",
+      "object_marking_refs": [
+        "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82"
+      ],
+      "confidence": 50
+    },
+    {
+      "type": "relationship",
+      "spec_version": "2.1",
+      "id": "relationship--260ceca0-ac35-5165-86aa-8633eeda4297",
+      "created": "2026-12-15T22:41:03.512Z",
+      "modified": "2026-12-15T22:41:03.512Z",
+      "relationship_type": "related-to",
+      "source_ref": "file--d4e1f0b4-93f5-5fd6-97bf-64ceddb167ee",
+      "target_ref": "incident--ac96eefd-0153-517c-ae1b-9e2dc6c18db9",
+      "created_by_ref": "identity--ed4590ed-8dd3-5488-8fb0-9a8c4f0363ae",
+      "object_marking_refs": [
+        "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82"
+      ],
+      "confidence": 50
+    },
+    {
+      "type": "relationship",
+      "spec_version": "2.1",
+      "id": "relationship--6771d4e8-00d8-5919-b7d5-95da6329a5ea",
+      "created": "2026-12-15T22:41:03.512Z",
+      "modified": "2026-12-15T22:41:03.512Z",
+      "relationship_type": "related-to",
+      "source_ref": "file--31ed2805-5c58-55c6-83c6-97a49e77fb3c",
+      "target_ref": "incident--ac96eefd-0153-517c-ae1b-9e2dc6c18db9",
+      "created_by_ref": "identity--ed4590ed-8dd3-5488-8fb0-9a8c4f0363ae",
+      "object_marking_refs": [
+        "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82"
+      ],
+      "confidence": 50
+    },
+    {
+      "type": "relationship",
+      "spec_version": "2.1",
+      "id": "relationship--76493abe-9ddb-5048-83e2-49eb5b2d9601",
+      "created": "2026-12-15T22:41:03.512Z",
+      "modified": "2026-12-15T22:41:03.512Z",
+      "relationship_type": "related-to",
+      "source_ref": "user-account--d8e7694e-53ab-5579-a2bb-0e4d7e0a5ff9",
+      "target_ref": "incident--ac96eefd-0153-517c-ae1b-9e2dc6c18db9",
+      "created_by_ref": "identity--ed4590ed-8dd3-5488-8fb0-9a8c4f0363ae",
+      "object_marking_refs": [
+        "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82"
+      ],
+      "confidence": 50
+    }
+  ]
+}

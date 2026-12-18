@@ -1,0 +1,6 @@
+opencti.ini
+*.pyc
+__pycache__/
+venv/
+opencti-spool/
+bundle*.json

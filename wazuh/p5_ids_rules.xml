@@ -1,0 +1,538 @@
+<!--
+  Règles de l'agent IDS de P5 (linux-ids, Kali) : Suricata, Snort 3, ModSecurity, nginx.
+  À copier en /var/ossec/etc/rules/p5_ids_rules.xml sur le MANAGER, avec
+  etc/decoders/p5_ids_decoders.xml. Testé avec wazuh-logtest 4.14.1.
+
+  IDs : 100500-100549 Suricata, 100550-100599 Snort, 100600-100649 ModSecurity,
+        100650-100699 nginx access.log.
+        (Pas de collision avec 100900-100989 opencti_ioc ni 1002xx Cowrie.)
+
+  Niveaux, pensés pour custom-opencti (incident OpenCTI si niveau >= 10) :
+    0-2   bruit (anomalies de protocole, ping isolé) : pas d'alerte
+    3-7   observé, pas d'incident (sighting + attack-pattern MITRE seulement)
+    8-9   suspect, pas d'incident
+    10-11 attaque probable -> Incident
+    12-13 IoC CTI / exploit / C2 -> Incident
+  Les descriptions des règles >= 10 ne contiennent que l'IP source : un seul
+  incident par (règle, attaquant, agent) au lieu d'un par requête.
+
+  Les groupes reprennent "suricata", "snort", "web", "modsecurity" pour que les
+  règles IOC de zz_opencti_ioc_rules.xml (chargées après) s'y accrochent.
+-->
+
+<!-- ============================ Suricata (eve.json) ============================ -->
+<!-- NB corrélations : le décodeur json remplit src_ip/dest_ip (pas srcip/dstip),
+     d'où same_field/different_field au lieu de same_srcip/different_dstip.
+     Enfants de 86601 (Suricata: Alert, intégrée). Champs JSON : alert.signature_id,
+     alert.signature, alert.category, alert.severity, src_ip, dest_ip, proto... -->
+<group name="ids,suricata,p5_ids,">
+
+  <!-- Signatures locales CTI (sid 9100000-9100999, ex. 9100001 "CTI IoC - IP malveillante") -->
+  <rule id="100500" level="12">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id">^9100\d\d\d$</field>
+    <description>Suricata : IoC CTI détecté, $(src_ip) -> $(dest_ip)</description>
+    <mitre>
+      <id>T1071</id>
+    </mitre>
+    <group>cti_ioc_sig,</group>
+  </rule>
+
+  <!-- Malware / C2 -->
+  <rule id="100501" level="13">
+    <if_sid>86601</if_sid>
+    <field name="alert.category" type="pcre2">(?i)trojan|command and control|malware</field>
+    <description>Suricata : trafic malware / C2 entre $(src_ip) et $(dest_ip)</description>
+    <mitre>
+      <id>T1071</id>
+    </mitre>
+    <group>c2,</group>
+  </rule>
+
+  <rule id="100502" level="13">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature" type="pcre2">^ET (MALWARE|TROJAN|CNC|C2|MOBILE_MALWARE)\b</field>
+    <description>Suricata : trafic malware / C2 entre $(src_ip) et $(dest_ip)</description>
+    <mitre>
+      <id>T1071</id>
+    </mitre>
+    <group>c2,</group>
+  </rule>
+
+  <!-- Exploitation / élévation de privilèges -->
+  <rule id="100503" level="12">
+    <if_sid>86601</if_sid>
+    <field name="alert.category" type="pcre2">(?i)privilege gain|executable code|shellcode</field>
+    <description>Suricata : tentative d'exploitation depuis $(src_ip)</description>
+    <mitre>
+      <id>T1190</id>
+      <id>T1203</id>
+    </mitre>
+    <group>exploit,</group>
+  </rule>
+
+  <rule id="100504" level="12">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature" type="pcre2">^(ET|GPL) (EXPLOIT|SHELLCODE|ATTACK_RESPONSE)\b</field>
+    <description>Suricata : tentative d'exploitation depuis $(src_ip)</description>
+    <mitre>
+      <id>T1190</id>
+      <id>T1203</id>
+    </mitre>
+    <group>exploit,</group>
+  </rule>
+
+  <!-- Attaques web -->
+  <rule id="100505" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.category" type="pcre2">(?i)web application attack</field>
+    <description>Suricata : attaque web depuis $(src_ip)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>web_attack,</group>
+  </rule>
+
+  <rule id="100506" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature" type="pcre2">^(ET|GPL) (WEB_SERVER|WEB_SPECIFIC_APPS|WEB_CLIENT|SQL)\b</field>
+    <description>Suricata : attaque web depuis $(src_ip)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>web_attack,</group>
+  </rule>
+
+  <!-- Scans -->
+  <rule id="100507" level="6">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature" type="pcre2">(?i)^(ET|GPL) SCAN\b|nmap|masscan|zmap|nikto|sqlmap|gobuster|dirbuster</field>
+    <description>Suricata : scan depuis $(src_ip) - $(alert.signature)</description>
+    <mitre>
+      <id>T1046</id>
+      <id>T1595.002</id>
+    </mitre>
+    <group>scan,p5_suri_scan,</group>
+  </rule>
+
+  <rule id="100508" level="5">
+    <if_sid>86601</if_sid>
+    <field name="alert.category" type="pcre2">(?i)network scan|information leak</field>
+    <description>Suricata : reconnaissance depuis $(src_ip) - $(alert.signature)</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+    <group>scan,p5_suri_scan,</group>
+  </rule>
+
+  <rule id="100509" level="10" frequency="10" timeframe="120" ignore="300">
+    <if_matched_group>p5_suri_scan</if_matched_group>
+    <same_field>src_ip</same_field>
+    <description>Suricata : scan réseau en cours depuis $(src_ip)</description>
+    <mitre>
+      <id>T1046</id>
+      <id>T1595.001</id>
+    </mitre>
+    <group>scan,</group>
+  </rule>
+
+  <!-- ICMP ping (GPL ICMP PING *NIX 2100366, PING 2100384...) -->
+  <rule id="100510" level="3">
+    <if_sid>86601</if_sid>
+    <field name="proto">^ICMP$</field>
+    <field name="alert.signature" type="pcre2">(?i)\bPING\b</field>
+    <description>Suricata : ping de $(src_ip) vers $(dest_ip)</description>
+    <mitre>
+      <id>T1018</id>
+    </mitre>
+    <group>ping,</group>
+  </rule>
+
+  <rule id="100511" level="8" frequency="5" timeframe="60" ignore="300">
+    <if_matched_sid>100510</if_matched_sid>
+    <same_field>src_ip</same_field>
+    <different_field>dest_ip</different_field>
+    <description>Suricata : balayage ICMP (ping sweep) depuis $(src_ip)</description>
+    <mitre>
+      <id>T1018</id>
+    </mitre>
+    <group>ping,scan,</group>
+  </rule>
+
+  <!-- Anomalies de décodage du moteur ("SURICATA HTTP unable to match response...",
+       catégorie Generic Protocol Command Decode) : bruit, pas d'alerte seule -->
+  <rule id="100512" level="2">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature">^SURICATA </field>
+    <description>Suricata : anomalie de protocole - $(alert.signature)</description>
+    <group>protocol_anomaly,</group>
+  </rule>
+
+  <rule id="100513" level="6" frequency="30" timeframe="60" ignore="300">
+    <if_matched_sid>100512</if_matched_sid>
+    <same_field>src_ip</same_field>
+    <description>Suricata : nombreuses anomalies de protocole depuis $(src_ip) (fuzzing ?)</description>
+    <mitre>
+      <id>T1595.002</id>
+    </mitre>
+    <group>protocol_anomaly,</group>
+  </rule>
+
+  <!-- Tout le reste, selon la sévérité Suricata (1 = haute).
+       NB : entre règles sœurs, Wazuh teste d'abord le niveau le plus haut ; d'où
+       le negate, sinon un ping de sévérité 2 tomberait ici au lieu de 100510. -->
+  <rule id="100514" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature" type="pcre2" negate="yes">(?i)\bPING\b|^SURICATA </field>
+    <field name="alert.severity">^1$</field>
+    <description>Suricata : alerte haute sévérité depuis $(src_ip)</description>
+  </rule>
+
+  <rule id="100515" level="6">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature" type="pcre2" negate="yes">(?i)\bPING\b|^SURICATA </field>
+    <field name="alert.severity">^2$</field>
+    <description>Suricata : $(alert.signature) ($(src_ip) -> $(dest_ip))</description>
+  </rule>
+
+</group>
+
+<!-- ======================== Snort 3 (alert_fast.txt) ======================== -->
+<!-- Décodeur snort3-fast (p5_ids_decoders.xml). Champs : id (gid:sid:rev),
+     snort.sid, snort.msg, snort.classification, snort.priority, protocol,
+     srcip, srcport, dstip, dstport. -->
+<group name="ids,snort,p5_ids,">
+
+  <rule id="100550" level="3">
+    <decoded_as>snort3-fast</decoded_as>
+    <description>Snort : $(snort.msg)</description>
+  </rule>
+
+  <!-- Règles locales CTI (même plage que Suricata, sid 9100000-9100999) -->
+  <rule id="100551" level="12">
+    <if_sid>100550</if_sid>
+    <field name="snort.sid">^9100\d\d\d$</field>
+    <description>Snort : IoC CTI détecté, $(srcip) -> $(dstip)</description>
+    <mitre>
+      <id>T1071</id>
+    </mitre>
+    <group>cti_ioc_sig,</group>
+  </rule>
+
+  <rule id="100552" level="13">
+    <if_sid>100550</if_sid>
+    <field name="snort.classification" type="pcre2">(?i)trojan|command and control|malware</field>
+    <description>Snort : trafic malware / C2 entre $(srcip) et $(dstip)</description>
+    <mitre>
+      <id>T1071</id>
+    </mitre>
+    <group>c2,</group>
+  </rule>
+
+  <rule id="100553" level="12">
+    <if_sid>100550</if_sid>
+    <field name="snort.classification" type="pcre2">(?i)privilege gain|executable code|shellcode</field>
+    <description>Snort : tentative d'exploitation depuis $(srcip)</description>
+    <mitre>
+      <id>T1190</id>
+      <id>T1203</id>
+    </mitre>
+    <group>exploit,</group>
+  </rule>
+
+  <rule id="100554" level="10">
+    <if_sid>100550</if_sid>
+    <field name="snort.classification" type="pcre2">(?i)web application attack</field>
+    <description>Snort : attaque web depuis $(srcip)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>web_attack,</group>
+  </rule>
+
+  <rule id="100555" level="6">
+    <if_sid>100550</if_sid>
+    <field name="snort.msg" type="pcre2">(?i)\bSCAN\b|nmap|portscan|masscan</field>
+    <description>Snort : scan depuis $(srcip) - $(snort.msg)</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+    <group>scan,p5_snort_scan,</group>
+  </rule>
+
+  <!-- Ping : 1:384, 1:366, 1:29456 (Unusual PING)... -->
+  <rule id="100556" level="3">
+    <if_sid>100550</if_sid>
+    <protocol>ICMP</protocol>
+    <field name="snort.msg" type="pcre2">(?i)\bPING\b</field>
+    <description>Snort : ping de $(srcip) vers $(dstip)</description>
+    <mitre>
+      <id>T1018</id>
+    </mitre>
+    <group>ping,</group>
+  </rule>
+
+  <rule id="100557" level="8" frequency="5" timeframe="60" ignore="300">
+    <if_matched_sid>100556</if_matched_sid>
+    <same_srcip />
+    <different_dstip />
+    <description>Snort : balayage ICMP (ping sweep) depuis $(srcip)</description>
+    <mitre>
+      <id>T1018</id>
+    </mitre>
+    <group>ping,scan,</group>
+  </rule>
+
+  <rule id="100558" level="10" frequency="10" timeframe="120" ignore="300">
+    <if_matched_group>p5_snort_scan</if_matched_group>
+    <same_srcip />
+    <description>Snort : scan réseau en cours depuis $(srcip)</description>
+    <mitre>
+      <id>T1046</id>
+      <id>T1595.001</id>
+    </mitre>
+    <group>scan,</group>
+  </rule>
+
+  <!-- Le reste selon la priorité Snort (1 = haute). negate : voir 100514. -->
+  <rule id="100559" level="10">
+    <if_sid>100550</if_sid>
+    <field name="snort.msg" type="pcre2" negate="yes">(?i)\bPING\b</field>
+    <field name="snort.priority">^1$</field>
+    <description>Snort : alerte priorité 1 depuis $(srcip)</description>
+  </rule>
+
+  <rule id="100560" level="6">
+    <if_sid>100550</if_sid>
+    <field name="snort.msg" type="pcre2" negate="yes">(?i)\bPING\b</field>
+    <field name="snort.priority">^2$</field>
+    <description>Snort : $(snort.msg) ($(srcip) -> $(dstip))</description>
+  </rule>
+
+</group>
+
+<!-- ================== ModSecurity (nginx error.log, OWASP CRS) ================== -->
+<!-- Enfants de 31330 (ModSecurity: Warning) et 31333 (Access denied 403), intégrées.
+     Champs ajoutés par p5_ids_decoders.xml : modsec.id, modsec.msg,
+     modsec.severity, modsec.attack (tag attack-*), url. -->
+<group name="nginx,web,modsecurity,p5_ids,">
+
+  <rule id="100600" level="8">
+    <if_sid>31330</if_sid>
+    <field name="modsec.id">^942</field>
+    <description>ModSecurity : injection SQL depuis $(srcip) - $(modsec.msg)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>sqli,attack,p5_modsec_attack,</group>
+  </rule>
+
+  <rule id="100601" level="8">
+    <if_sid>31330</if_sid>
+    <field name="modsec.id">^941</field>
+    <description>ModSecurity : XSS depuis $(srcip) - $(modsec.msg)</description>
+    <mitre>
+      <id>T1059.007</id>
+      <id>T1190</id>
+    </mitre>
+    <group>xss,attack,p5_modsec_attack,</group>
+  </rule>
+
+  <rule id="100602" level="10">
+    <if_sid>31330</if_sid>
+    <field name="modsec.id">^932</field>
+    <description>ModSecurity : injection de commande (RCE) depuis $(srcip)</description>
+    <mitre>
+      <id>T1190</id>
+      <id>T1059</id>
+    </mitre>
+    <group>rce,attack,p5_modsec_attack,</group>
+  </rule>
+
+  <rule id="100603" level="8">
+    <if_sid>31330</if_sid>
+    <field name="modsec.id">^930</field>
+    <description>ModSecurity : traversée de répertoire / LFI depuis $(srcip) - $(modsec.msg)</description>
+    <mitre>
+      <id>T1190</id>
+      <id>T1083</id>
+    </mitre>
+    <group>lfi,attack,p5_modsec_attack,</group>
+  </rule>
+
+  <rule id="100604" level="8">
+    <if_sid>31330</if_sid>
+    <field name="modsec.id">^931</field>
+    <description>ModSecurity : inclusion de fichier distant (RFI) depuis $(srcip) - $(modsec.msg)</description>
+    <mitre>
+      <id>T1190</id>
+      <id>T1105</id>
+    </mitre>
+    <group>rfi,attack,p5_modsec_attack,</group>
+  </rule>
+
+  <rule id="100605" level="8">
+    <if_sid>31330</if_sid>
+    <field name="modsec.id">^93[34]|^944</field>
+    <description>ModSecurity : injection de code (PHP/Node/Java) depuis $(srcip) - $(modsec.msg)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>code_injection,attack,p5_modsec_attack,</group>
+  </rule>
+
+  <rule id="100606" level="6">
+    <if_sid>31330</if_sid>
+    <field name="modsec.id">^913</field>
+    <description>ModSecurity : scanner web détecté depuis $(srcip) - $(modsec.msg)</description>
+    <mitre>
+      <id>T1595.002</id>
+    </mitre>
+    <group>scan,</group>
+  </rule>
+
+  <rule id="100607" level="3">
+    <if_sid>31330</if_sid>
+    <field name="modsec.id">^92[01]</field>
+    <description>ModSecurity : violation du protocole HTTP depuis $(srcip) - $(modsec.msg)</description>
+    <group>protocol_anomaly,</group>
+  </rule>
+
+  <!-- Autres warnings (score d'anomalie 980xxx, etc.) -->
+  <rule id="100608" level="4">
+    <if_sid>31330</if_sid>
+    <field name="modsec.id">\d</field>
+    <description>ModSecurity : $(modsec.msg) ($(srcip))</description>
+  </rule>
+
+  <!-- Requête bloquée (949110 : score d'anomalie dépassé, code 403) -->
+  <rule id="100610" level="10">
+    <if_sid>31333</if_sid>
+    <description>ModSecurity : requête bloquée (403) depuis $(srcip)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>blocked,attack,p5_modsec_attack,</group>
+  </rule>
+
+  <!-- Rafale d'attaques web : scanner automatisé (sqlmap, nikto...) -->
+  <rule id="100611" level="11" frequency="15" timeframe="60" ignore="300">
+    <if_matched_group>p5_modsec_attack</if_matched_group>
+    <same_srcip />
+    <description>ModSecurity : attaque web automatisée depuis $(srcip)</description>
+    <mitre>
+      <id>T1595.002</id>
+      <id>T1190</id>
+    </mitre>
+    <group>scan,attack,</group>
+  </rule>
+
+</group>
+
+<!-- ============ ModSecurity, journal d'audit JSON (modsec_audit.log) ============ -->
+<!-- OPTIONNEL. Ne sert que si P5 passe l'audit log en JSON (SecAuditLogFormat JSON)
+     et le lit avec <log_format>json</log_format>. Au format natif (sections
+     --xxxx-A--, B, H...), Wazuh lit le fichier ligne par ligne et ne peut rien en
+     faire : dans ce cas, retirer ce <localfile>, le error.log suffit.
+     Niveaux volontairement < 10 : le error.log (100600-100611) crée déjà les
+     incidents, ceci n'ajoute que le contexte (URI, User-Agent, code retour). -->
+<group name="web,modsecurity_audit,p5_ids,">
+
+  <rule id="100620" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="transaction.producer.modsecurity">ModSecurity</field>
+    <field name="transaction.client_ip">\.+</field>
+    <description>ModSecurity audit : $(transaction.request.method) $(transaction.request.uri) depuis $(transaction.client_ip) ($(transaction.response.http_code))</description>
+  </rule>
+
+  <rule id="100621" level="7">
+    <if_sid>100620</if_sid>
+    <field name="transaction.response.http_code">^403$</field>
+    <description>ModSecurity audit : requête bloquée depuis $(transaction.client_ip) - $(transaction.request.uri)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>blocked,</group>
+  </rule>
+
+  <rule id="100622" level="7">
+    <if_sid>100620</if_sid>
+    <field name="transaction.response.http_code">^2</field>
+    <field name="transaction.messages" type="pcre2">attack-(sqli|xss|rce|lfi|rfi|php|java|injection)</field>
+    <description>ModSecurity audit : attaque détectée mais NON bloquée (code $(transaction.response.http_code)) depuis $(transaction.client_ip)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>attack_success,</group>
+  </rule>
+
+</group>
+
+<!-- ======================= nginx access.log (web-accesslog) ======================= -->
+<!-- Complète les règles intégrées 311xx (31103 SQLi non encodée, 31104, 31105 XSS,
+     31151 rafale de 4xx...). Enfants de 31100 (et 31108 = requête simple en 2xx/3xx). -->
+<group name="web,accesslog,attack,p5_ids,">
+
+  <rule id="100650" level="8">
+    <if_sid>31100,31108</if_sid>
+    <regex type="pcre2">(?i)" "[^"]*(sqlmap|nikto|nmap|masscan|zgrab|gobuster|dirbuster|dirb/|feroxbuster|ffuf|wfuzz|nuclei|wpscan|hydra|whatweb|acunetix|nessus|openvas|commix)[^"]*"$</regex>
+    <description>nginx : outil d'attaque/scan dans le User-Agent, depuis $(srcip)</description>
+    <mitre>
+      <id>T1595.002</id>
+    </mitre>
+    <group>scan,scanner_ua,</group>
+  </rule>
+
+  <rule id="100651" level="7">
+    <if_sid>31100,31108</if_sid>
+    <url type="pcre2">(?i)(%27|')(%20|\+|\s)*(or|and|union|having|order(%20|\+)by)(%20|\+|\s)|union(%20|\+|/\*\*/)+(all(%20|\+))?select|sleep(%20)*\(|benchmark\(|waitfor(%20|\+)delay|information_schema</url>
+    <description>nginx : injection SQL (URL encodée) depuis $(srcip)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>sqli,</group>
+  </rule>
+
+  <rule id="100652" level="8">
+    <if_sid>31100,31108</if_sid>
+    <url type="pcre2">(?i)(%3B|;|%7C|\||%60|`|\$\(|%24%28)(%20|\+)*(id|whoami|uname|cat|wget|curl|nc|bash|sh|python\d?)(%20|\+|$|;|%3B)</url>
+    <description>nginx : injection de commande dans l'URL depuis $(srcip)</description>
+    <mitre>
+      <id>T1190</id>
+      <id>T1059</id>
+    </mitre>
+    <group>rce,</group>
+  </rule>
+
+  <rule id="100653" level="6">
+    <if_sid>31100,31108</if_sid>
+    <url type="pcre2">(?i)/\.env\b|/\.git/|/\.svn/|/\.htaccess|/\.htpasswd|wp-config\.php|/phpmyadmin|/server-status|/etc/(passwd|shadow)|/proc/self/environ|/\.aws/|/\.ssh/</url>
+    <description>nginx : accès à un fichier sensible depuis $(srcip)</description>
+    <mitre>
+      <id>T1083</id>
+      <id>T1595.003</id>
+    </mitre>
+    <group>sensitive_file,</group>
+  </rule>
+
+  <rule id="100654" level="10" frequency="10" timeframe="60" ignore="300">
+    <if_matched_sid>100650</if_matched_sid>
+    <same_srcip />
+    <description>nginx : scan web automatisé en cours depuis $(srcip)</description>
+    <mitre>
+      <id>T1595.002</id>
+    </mitre>
+    <group>scan,scanner_ua,</group>
+  </rule>
+
+  <rule id="100655" level="10">
+    <if_sid>100651,100652</if_sid>
+    <id>^200</id>
+    <description>nginx : attaque web acceptée (code 200) depuis $(srcip)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>attack_success,</group>
+  </rule>
+
+</group>

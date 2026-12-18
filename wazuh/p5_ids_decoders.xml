@@ -1,0 +1,41 @@
+<!--
+  Décodeurs agent IDS de P5 (linux-ids, Kali) : Snort 3 alert_fast + champs ModSecurity
+  dans le error.log nginx. À copier en /var/ossec/etc/decoders/p5_ids_decoders.xml
+  (sur le MANAGER). Suricata (eve.json) et nginx access.log n'ont pas besoin de
+  décodeur : json et web-accesslog intégrés suffisent.
+  Testé avec wazuh-logtest 4.14.1.
+-->
+
+<!--
+  Snort 3, sortie alert_fast (/var/log/snort/alert_fast.txt) :
+  12/18-17:31:11.467915 [**] [1:384:8] "PROTOCOL-ICMP PING" [**] [Classification: Misc activity] [Priority: 3] {ICMP} 10.8.0.6 -> 10.8.0.3
+  12/18-17:40:01.123456 [**] [1:1000001:1] "SCAN nmap" [**] [Classification: Attempted Information Leak] [Priority: 2] {TCP} 10.8.0.4:41234 -> 10.8.0.6:80
+  Le pré-décodeur Wazuh reconnaît le timestamp Snort mais "mange" aussi le "["
+  qui suit (il attend deux espaces) : le message décodé commence par "**] [1:...".
+  Le décodeur intégré "snort" (^[**]) ne matche donc pas, d'où celui-ci
+  (vérifié avec logcollector, log_format syslog et snort-fast).
+  Pas de <type>ids</type> volontairement : sinon les règles génériques 20100/20101
+  (category ids) se déclenchent en plus.
+-->
+<decoder name="snort3-fast">
+  <prematch type="pcre2">^\[?\*\*\] \[\d+:\d+:\d+\] </prematch>
+</decoder>
+
+<decoder name="snort3-fast-fields">
+  <parent>snort3-fast</parent>
+  <regex type="pcre2">^\[?\*\*\] \[(\d+:(\d+):\d+)\] "?(.+?)"? \[\*\*\](?: \[Classification: ([^\]]*)\])? \[Priority: (\d+)\] \{(\w+)\} ([0-9a-fA-F.:]+?)(?::(\d+))? -> ([0-9a-fA-F.:]+?)(?::(\d+))?$</regex>
+  <order>id,snort.sid,snort.msg,snort.classification,snort.priority,protocol,srcip,srcport,dstip,dstport</order>
+</decoder>
+
+<!--
+  ModSecurity v3 (connecteur nginx) écrit chaque règle déclenchée dans
+  /var/log/nginx/error.log :
+  2026/12/18 17:40:02 [error] 1234#1234: *12 [client 10.8.0.4] ModSecurity: Warning. ... [id "942100"] ... [msg "SQL Injection Attack Detected via libinjection"] ... [tag "attack-sqli"] ... [uri "/"] ..., client: 10.8.0.4, server: _, request: "GET /?id=1' HTTP/1.1", host: "10.8.0.6"
+  Décodeur "frère" du nginx-errorlog-ip intégré (même nom, même parent) :
+  Wazuh applique les deux, on garde srcip et on ajoute modsec.*.
+-->
+<decoder name="nginx-errorlog-ip">
+  <parent>nginx-errorlog</parent>
+  <regex type="pcre2">ModSecurity: .*?\[id "(\d+)"\].*?\[msg "([^"]*)"\](?:.*?\[severity "(\d+)"\])?(?:.*?\[tag "(attack-[^"]+)"\])?.*?\[uri "([^"]*)"\]</regex>
+  <order>modsec.id,modsec.msg,modsec.severity,modsec.attack,url</order>
+</decoder>

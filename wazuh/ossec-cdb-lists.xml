@@ -1,0 +1,8 @@
+<!-- À coller dans /var/ossec/etc/ossec.conf, DANS le bloc <ruleset> existant
+     (à côté des autres <list>), puis redémarrer le manager.
+     install-cdb.sh l'ajoute tout seul. -->
+    <list>etc/lists/opencti-ioc-ipv4</list>
+    <list>etc/lists/opencti-ioc-ipv6</list>
+    <list>etc/lists/opencti-ioc-domain</list>
+    <list>etc/lists/opencti-ioc-url</list>
+    <list>etc/lists/opencti-ioc-hash</list>

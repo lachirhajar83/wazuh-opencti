@@ -1,0 +1,23 @@
+{
+  "timestamp": "2026-12-15T22:41:10.220+0000",
+  "rule": {
+    "level": 10,
+    "description": "Sysmon - Suspicious outbound connection from Public folder binary",
+    "id": "100110",
+    "mitre": {"id": ["T1071.001"], "tactic": ["Command and Control"], "technique": ["Web Protocols"]},
+    "groups": ["sysmon", "sysmon_eid3_detections", "windows"]
+  },
+  "agent": {"id": "002", "name": "windows-sysmon", "ip": "10.8.0.5"},
+  "id": "1734302470.1050000",
+  "data": {
+    "win": {
+      "system": {"providerName": "Microsoft-Windows-Sysmon", "eventID": "3", "channel": "Microsoft-Windows-Sysmon/Operational"},
+      "eventdata": {
+        "image": "C:\\Users\\Public\\splunkd.exe", "user": "DESKTOP-P4\\student", "protocol": "tcp",
+        "initiated": "true", "sourceIp": "10.8.0.5", "sourcePort": "50122",
+        "destinationIp": "10.8.0.4", "destinationHostname": "kali", "destinationPort": "8888"
+      }
+    }
+  },
+  "location": "EventChannel"
+}

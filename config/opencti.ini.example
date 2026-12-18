@@ -1,0 +1,49 @@
+# Copier vers /var/ossec/integrations/opencti.ini  (droits 640, root:wazuh)
+# Ce fichier contient le token : NE PAS le mettre sur Git (seul le .example y va).
+
+[opencti]
+# URL de l'OpenCTI de Person 1 (via le VPN)
+url = http://10.8.0.2:8080
+# Token API de l'utilisateur OpenCTI "wazuh-integration" (Profil > API access)
+token = A_REMPLACER
+# true si OpenCTI est en HTTPS avec un vrai certificat
+ssl_verify = false
+
+[integration]
+# Une alerte de ce niveau ou plus => un "Incident" dans OpenCTI
+incident_min_level = 10
+create_incident = true
+# Crée des "Indicators" (IP / URL / hash de l'attaquant) en plus des observables
+create_indicators = true
+# Crée une "Sighting" : indicateur vu sur la machine de l'agent
+create_sightings = true
+# Le labo est en 10.8.0.x : garder les IP privées
+include_private_ips = true
+# IP à ne jamais remonter (passerelle VPN, manager Wazuh, ...). L'IP de l'agent est ignorée automatiquement.
+ignore_ips = 127.0.0.1, 0.0.0.0, 10.8.0.1, 10.8.0.3
+# Exécutables légitimes : observable oui, indicateur non
+trusted_paths = c:\windows\system32\, c:\windows\syswow64\, c:\program files\, c:\program files (x86)\, /usr/bin/, /usr/sbin/, /bin/, /sbin/
+# white | green | amber | red
+tlp = amber
+author_name = Wazuh SIEM
+# (optionnel) lien vers le dashboard dans les références des incidents
+dashboard_url =
+# Bundles mis en attente quand OpenCTI ne répond pas (renvoi : custom-opencti.py --flush-spool)
+spool_dir = /var/ossec/integrations/opencti-spool
+log_file = /var/ossec/logs/integrations.log
+
+[cdb]
+# Flux retour OpenCTI -> Wazuh (opencti-ioc-sync.py). Toutes ces lignes sont optionnelles.
+lists_dir = /var/ossec/etc/lists
+list_prefix = opencti-ioc
+sysmon_rules_file = /var/ossec/etc/rules/zz_opencti_ioc_sysmon_hashes.xml
+# Score OpenCTI minimum (0-100) pour qu'un indicateur parte dans Wazuh
+min_score = 0
+skip_revoked = true
+skip_expired = true
+# 0 = tous les indicateurs ; sinon seulement ceux modifiés depuis N jours
+max_age_days = 0
+max_sysmon_hashes = 2000
+test_cmd = /var/ossec/bin/wazuh-analysisd -t
+restart_cmd = systemctl restart wazuh-manager
+log_file = /var/ossec/logs/opencti-ioc-sync.log

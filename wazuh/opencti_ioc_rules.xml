@@ -1,0 +1,149 @@
+<!--
+  Flux retour OpenCTI -> Wazuh : alerte quand un IOC connu d'OpenCTI apparaît.
+  À copier en /var/ossec/etc/rules/zz_opencti_ioc_rules.xml (install-cdb.sh le fait).
+
+  Le préfixe "zz_" est voulu : Wazuh charge etc/rules par ordre alphabétique,
+  et <if_group> ne s'accroche qu'aux règles déjà chargées. En passant en
+  dernier, ces règles deviennent filles de TOUTES les règles sysmon / cowrie /
+  suricata (y compris les vôtres, ex. 100110 ou 100210), donc l'IOC est vérifié
+  quelle que soit la règle qui a matché avant. Niveau 12-13 : elles sont testées
+  avant les règles sœurs de niveau plus bas, et l'alerte IOC remplace l'alerte
+  d'origine pour cet événement. Ne pas descendre sous 12 : une règle fille
+  remplace sa mère, une alerte de niveau 12 deviendrait sinon moins grave.
+
+  Listes (générées par opencti-ioc-sync.py, déclarées dans ossec.conf) :
+    etc/lists/opencti-ioc-ipv4    lookup address_match_key (gère les préfixes 10.8.)
+    etc/lists/opencti-ioc-ipv6    lookup match_key
+    etc/lists/opencti-ioc-domain
+    etc/lists/opencti-ioc-url
+    etc/lists/opencti-ioc-hash
+  Les hashes Sysmon (champ "SHA1=..,MD5=..,SHA256=..") sont dans le fichier
+  généré zz_opencti_ioc_sysmon_hashes.xml (IDs 100950-100989).
+
+  IDs utilisés : 100900-100949 ici. Changer si vous les utilisez déjà.
+  Les noms de groupes de ces règles ne doivent PAS contenir "sysmon", "cowrie",
+  "suricata", "web"... (if_group cherche une sous-chaîne) : d'où "opencti_ioc".
+-->
+
+<group name="opencti_ioc,">
+
+  <!-- ===================== Sysmon (Windows, P4) ===================== -->
+  <rule id="100900" level="12">
+    <if_group>sysmon</if_group>
+    <list field="win.eventdata.destinationIp" lookup="address_match_key">etc/lists/opencti-ioc-ipv4</list>
+    <description>OpenCTI IOC : $(win.eventdata.image) se connecte à l'IP connue $(win.eventdata.destinationIp)</description>
+    <group>ioc_ip,</group>
+  </rule>
+
+  <rule id="100901" level="12">
+    <if_group>sysmon</if_group>
+    <list field="win.eventdata.sourceIp" lookup="address_match_key">etc/lists/opencti-ioc-ipv4</list>
+    <description>OpenCTI IOC : connexion depuis l'IP connue $(win.eventdata.sourceIp) ($(win.eventdata.image))</description>
+    <group>ioc_ip,</group>
+  </rule>
+
+  <rule id="100902" level="12">
+    <if_group>sysmon</if_group>
+    <list field="win.eventdata.destinationIp" lookup="match_key">etc/lists/opencti-ioc-ipv6</list>
+    <description>OpenCTI IOC : $(win.eventdata.image) se connecte à l'IPv6 connue $(win.eventdata.destinationIp)</description>
+    <group>ioc_ip,</group>
+  </rule>
+
+  <rule id="100903" level="12">
+    <if_group>sysmon</if_group>
+    <list field="win.eventdata.queryName" lookup="match_key">etc/lists/opencti-ioc-domain</list>
+    <description>OpenCTI IOC : requête DNS vers le domaine connu $(win.eventdata.queryName) ($(win.eventdata.image))</description>
+    <group>ioc_domain,</group>
+  </rule>
+
+  <rule id="100904" level="12">
+    <if_group>sysmon</if_group>
+    <list field="win.eventdata.destinationHostname" lookup="match_key">etc/lists/opencti-ioc-domain</list>
+    <description>OpenCTI IOC : $(win.eventdata.image) se connecte au domaine connu $(win.eventdata.destinationHostname)</description>
+    <group>ioc_domain,</group>
+  </rule>
+
+  <!-- ===================== Cowrie (honeypot, P6) ===================== -->
+  <!-- Seulement à la connexion (1 alerte par session) : sinon chaque commande
+       de l'attaquant deviendrait une alerte IOC. -->
+  <rule id="100910" level="12">
+    <if_group>cowrie|honeypot</if_group>
+    <field name="eventid">^cowrie.session.connect$</field>
+    <list field="src_ip" lookup="address_match_key">etc/lists/opencti-ioc-ipv4</list>
+    <description>OpenCTI IOC : attaquant déjà connu $(src_ip) se connecte au honeypot</description>
+    <group>ioc_ip,</group>
+  </rule>
+
+  <rule id="100911" level="12">
+    <if_group>cowrie|honeypot</if_group>
+    <list field="url" lookup="match_key">etc/lists/opencti-ioc-url</list>
+    <description>OpenCTI IOC : téléchargement d'une URL connue $(url) sur le honeypot</description>
+    <group>ioc_url,</group>
+  </rule>
+
+  <rule id="100912" level="13">
+    <if_group>cowrie|honeypot</if_group>
+    <list field="shasum" lookup="match_key">etc/lists/opencti-ioc-hash</list>
+    <description>OpenCTI IOC : fichier connu (SHA-256 $(shasum)) déposé sur le honeypot</description>
+    <group>ioc_hash,</group>
+  </rule>
+
+  <!-- ===================== Suricata (IDS, P5) ===================== -->
+  <rule id="100920" level="12">
+    <if_group>suricata</if_group>
+    <list field="src_ip" lookup="address_match_key">etc/lists/opencti-ioc-ipv4</list>
+    <description>OpenCTI IOC : trafic depuis l'IP connue $(src_ip) vers $(dest_ip)</description>
+    <group>ioc_ip,</group>
+  </rule>
+
+  <rule id="100921" level="12">
+    <if_group>suricata</if_group>
+    <list field="dest_ip" lookup="address_match_key">etc/lists/opencti-ioc-ipv4</list>
+    <description>OpenCTI IOC : trafic de $(src_ip) vers l'IP connue $(dest_ip)</description>
+    <group>ioc_ip,</group>
+  </rule>
+
+  <rule id="100922" level="12">
+    <if_group>suricata</if_group>
+    <list field="dns.rrname" lookup="match_key">etc/lists/opencti-ioc-domain</list>
+    <description>OpenCTI IOC : requête DNS vers le domaine connu $(dns.rrname) depuis $(src_ip)</description>
+    <group>ioc_domain,</group>
+  </rule>
+
+  <rule id="100923" level="12">
+    <if_group>suricata</if_group>
+    <list field="http.hostname" lookup="match_key">etc/lists/opencti-ioc-domain</list>
+    <description>OpenCTI IOC : requête HTTP vers le domaine connu $(http.hostname) depuis $(src_ip)</description>
+    <group>ioc_domain,</group>
+  </rule>
+
+  <rule id="100924" level="12">
+    <if_group>suricata</if_group>
+    <list field="tls.sni" lookup="match_key">etc/lists/opencti-ioc-domain</list>
+    <description>OpenCTI IOC : connexion TLS vers le domaine connu $(tls.sni) depuis $(src_ip)</description>
+    <group>ioc_domain,</group>
+  </rule>
+
+  <rule id="100925" level="13">
+    <if_group>suricata</if_group>
+    <list field="fileinfo.sha256" lookup="match_key">etc/lists/opencti-ioc-hash</list>
+    <description>OpenCTI IOC : fichier connu (SHA-256 $(fileinfo.sha256)) vu sur le réseau</description>
+    <group>ioc_hash,</group>
+  </rule>
+
+  <!-- ============ Logs classiques (sshd, web, pare-feu...) ============ -->
+  <rule id="100930" level="12">
+    <if_group>authentication|sshd|web|accesslog|attack|firewall|modsecurity|snort</if_group>
+    <list field="srcip" lookup="address_match_key">etc/lists/opencti-ioc-ipv4</list>
+    <description>OpenCTI IOC : activité de l'IP connue $(srcip)</description>
+    <group>ioc_ip,</group>
+  </rule>
+
+  <rule id="100931" level="12">
+    <if_group>firewall|snort</if_group>
+    <list field="dstip" lookup="address_match_key">etc/lists/opencti-ioc-ipv4</list>
+    <description>OpenCTI IOC : trafic vers l'IP connue $(dstip)</description>
+    <group>ioc_ip,</group>
+  </rule>
+
+</group>

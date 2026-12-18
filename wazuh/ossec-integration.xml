@@ -1,0 +1,17 @@
+<!-- À coller dans /var/ossec/etc/ossec.conf, dans <ossec_config> (puis redémarrer le manager).
+     L'URL et le token sont lus dans /var/ossec/integrations/opencti.ini :
+     pas besoin de <hook_url> ni <api_key> ici (on peut quand même les mettre, ils seront prioritaires). -->
+<integration>
+  <name>custom-opencti</name>
+  <level>10</level>
+  <alert_format>json</alert_format>
+</integration>
+
+<!-- Variante : seulement certains groupes de règles
+<integration>
+  <name>custom-opencti</name>
+  <group>sysmon,suricata,cowrie,attack,</group>
+  <level>7</level>
+  <alert_format>json</alert_format>
+</integration>
+-->

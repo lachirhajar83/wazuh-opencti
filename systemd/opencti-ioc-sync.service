@@ -1,0 +1,10 @@
+[Unit]
+Description=OpenCTI -> Wazuh : mise à jour des listes CDB d'IOC
+After=network-online.target wazuh-manager.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/wazuh-opencti/venv/bin/python3 /var/ossec/integrations/opencti-ioc-sync.py
+# Le script ne redémarre Wazuh que si les listes ont changé
+TimeoutStartSec=600

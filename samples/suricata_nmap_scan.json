@@ -1,0 +1,25 @@
+{
+  "timestamp": "2026-12-15T22:30:12.004+0000",
+  "rule": {
+    "level": 10,
+    "description": "Suricata: Alert - ET SCAN Possible Nmap User-Agent Observed",
+    "id": "86601",
+    "mitre": {"id": ["T1046"], "tactic": ["Discovery"], "technique": ["Network Service Discovery"]},
+    "groups": ["ids", "suricata"]
+  },
+  "agent": {"id": "003", "name": "linux-ids", "ip": "10.8.0.6"},
+  "id": "1734301812.204800",
+  "decoder": {"name": "json"},
+  "data": {
+    "timestamp": "2026-12-15T22:30:12.000312+0000", "flow_id": "1849302018301922", "in_iface": "tun0",
+    "event_type": "alert", "src_ip": "10.8.0.4", "src_port": "41822", "dest_ip": "10.8.0.6", "dest_port": "80",
+    "proto": "TCP",
+    "alert": {
+      "action": "allowed", "gid": "1", "signature_id": "2024364", "rev": "4",
+      "signature": "ET SCAN Possible Nmap User-Agent Observed", "category": "Web Application Attack", "severity": "1",
+      "metadata": {"mitre_technique_id": ["T1046"], "mitre_tactic_name": ["Discovery"]}
+    },
+    "http": {"hostname": "10.8.0.6", "url": "/nmaplowercheck1734301812", "http_user_agent": "Mozilla/5.0 (compatible; Nmap Scripting Engine; https://nmap.org/book/nse.html)", "http_method": "GET", "status": "404"}
+  },
+  "location": "/var/log/suricata/eve.json"
+}

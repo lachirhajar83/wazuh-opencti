@@ -1,0 +1,17 @@
+{
+  "timestamp": "2026-12-15T22:50:02.118+0000",
+  "rule": {
+    "level": 10,
+    "description": "Cowrie: successful SSH login on the honeypot (brute force)",
+    "id": "100201",
+    "mitre": {"id": ["T1110.001", "T1078"], "tactic": ["Credential Access", "Initial Access"], "technique": ["Password Guessing", "Valid Accounts"]},
+    "groups": ["cowrie", "honeypot", "authentication_success"]
+  },
+  "agent": {"id": "004", "name": "cti-cowrie", "ip": "10.8.0.8"},
+  "id": "1734303002.300100",
+  "data": {
+    "eventid": "cowrie.login.success", "src_ip": "10.8.0.4", "username": "root", "password": "123456",
+    "session": "a1b2c3d4e5f6", "sensor": "cti-cowrie", "message": "login attempt [root/123456] succeeded"
+  },
+  "location": "/home/cowrie/cowrie/var/log/cowrie/cowrie.json"
+}

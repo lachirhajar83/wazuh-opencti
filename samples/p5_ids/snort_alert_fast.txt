@@ -1,0 +1,6 @@
+12/18-17:31:11.467915 [**] [1:384:8] "PROTOCOL-ICMP PING" [**] [Classification: Misc activity] [Priority: 3] {ICMP} 10.8.0.6 -> 10.8.0.3
+12/18-17:31:12.467942 [**] [1:366:11] "PROTOCOL-ICMP PING Unix" [**] [Classification: Misc activity] [Priority: 3] {ICMP} 10.8.0.6 -> 10.8.0.3
+12/18-17:31:12.467942 [**] [1:29456:3] "PROTOCOL-ICMP Unusual PING detected" [**] [Classification: Information Leak] [Priority: 2] {ICMP} 10.8.0.6 -> 10.8.0.3
+12/18-17:40:01.123456 [**] [1:1000001:1] "SCAN nmap SYN" [**] [Classification: Attempted Information Leak] [Priority: 2] {TCP} 10.8.0.4:41234 -> 10.8.0.6:80
+12/18-17:40:02.000001 [**] [1:9100001:1] "CTI IoC - IP malveillante (test)" [**] [Classification: Misc activity] [Priority: 3] {TCP} 10.8.0.6:36188 -> 10.8.0.4:8888
+12/18-17:40:03.000001 [**] [1:1122:20] "SERVER-WEBAPP /etc/passwd file access attempt" [**] [Classification: Web Application Attack] [Priority: 1] {TCP} 10.8.0.99:41000 -> 10.8.0.6:80

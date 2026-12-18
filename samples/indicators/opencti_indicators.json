@@ -1,0 +1,14 @@
+[
+  {"name": "10.8.0.4", "pattern_type": "stix", "pattern": "[ipv4-addr:value = '10.8.0.4']", "x_opencti_score": 80, "revoked": false, "valid_until": "2099-01-01T00:00:00.000Z", "updated_at": "2026-12-16T01:00:00.000Z"},
+  {"name": "Réseau C2", "pattern_type": "stix", "pattern": "[ipv4-addr:value = '203.0.113.0/24']", "x_opencti_score": 70, "revoked": false},
+  {"name": "IPv6 C2", "pattern_type": "stix", "pattern": "[ipv6-addr:value = '2001:db8::66']", "x_opencti_score": 60},
+  {"name": "xmrig.sh URL", "pattern_type": "stix", "pattern": "[url:value = 'http://10.8.0.4:8000/xmrig.sh']", "x_opencti_score": 75},
+  {"name": "xmrig.sh", "pattern_type": "stix", "pattern": "[file:hashes.'SHA-256' = '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08']", "x_opencti_score": 90, "updated_at": "2026-12-16T01:00:00.000Z"},
+  {"name": "splunkd.exe", "pattern_type": "stix", "pattern": "[file:hashes.MD5 = 'D41D8CD98F00B204E9800998ECF8427E' OR file:hashes.'SHA-256' = 'E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855']", "x_opencti_score": 85},
+  {"name": "evil domain", "pattern_type": "stix", "pattern": "[domain-name:value = 'Evil-C2.example.']", "x_opencti_score": 70},
+  {"name": "révoqué", "pattern_type": "stix", "pattern": "[ipv4-addr:value = '198.51.100.7']", "revoked": true},
+  {"name": "expiré", "pattern_type": "stix", "pattern": "[ipv4-addr:value = '198.51.100.8']", "valid_until": "2020-01-01T00:00:00Z"},
+  {"name": "combinaison", "pattern_type": "stix", "pattern": "[network-traffic:dst_ref.value = '198.51.100.9' AND network-traffic:dst_port = 4444]"},
+  {"name": "sigma", "pattern_type": "sigma", "pattern": "title: test"},
+  {"name": "manager", "pattern_type": "stix", "pattern": "[ipv4-addr:value = '10.8.0.3']"}
+]

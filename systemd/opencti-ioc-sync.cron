@@ -1,0 +1,2 @@
+# Variante cron (si pas de systemd) : copier dans /etc/cron.d/opencti-ioc-sync
+*/30 * * * * root /opt/wazuh-opencti/venv/bin/python3 /var/ossec/integrations/opencti-ioc-sync.py >/dev/null 2>&1

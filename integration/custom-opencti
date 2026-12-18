@@ -1,0 +1,18 @@
+#!/bin/sh
+# Lanceur appelé par wazuh-integratord (même principe que les intégrations
+# slack/virustotal livrées avec Wazuh). Il lance custom-opencti.py avec le
+# Python du venv s'il existe, sinon avec le Python embarqué de Wazuh.
+
+VENV_PY="/opt/wazuh-opencti/venv/bin/python3"
+SCRIPT_PATH_NAME="$0"
+DIR_NAME="$(cd "$(dirname "${SCRIPT_PATH_NAME}")" && pwd -P)"
+SCRIPT_NAME="$(basename "${SCRIPT_PATH_NAME}")"
+WAZUH_PATH="$(cd "${DIR_NAME}/.." && pwd -P)"
+
+if [ -x "${VENV_PY}" ]; then
+    PYTHON="${VENV_PY}"
+else
+    PYTHON="${WAZUH_PATH}/framework/python/bin/python3"
+fi
+
+exec "${PYTHON}" "${DIR_NAME}/${SCRIPT_NAME}.py" "$@"
