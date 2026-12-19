@@ -1,0 +1,51 @@
+deploy sandcat                     -> 100711  niv 12  C2 : téléchargement de l'agent CALDERA (sandcat)                                 T1105,T1071.001
+sandcat beacon 8888                -> 100790  niv 13  Chaîne d'attaque : au moins 6 détections CALDERA/MITRE sur la même machine en 10 
+w1 net user                        -> 100700  niv 7   Découverte : énumération des comptes locaux (C:\Windows\System32\WindowsPower T1087.001
+w1 net.exe child                   -> 100700  niv 7   Découverte : énumération des comptes locaux (C:\Windows\System32\net.exe)     T1087.001
+w1 os discovery                    -> 100701  niv 7   Découverte : informations sur le système d'exploitation (C:\Windows\System32\ T1082
+w2 powershell -e                   -> 100702  niv 10  Exécution : PowerShell lancé avec une commande encodée en base64                 T1059.001,T1027
+w2 obfuscated                      -> 100703  niv 10  Évasion : commande PowerShell obfusquée (concaténation -f, backticks)            T1027,T1059.001
+w2 4104 obfuscated                 -> 100730  niv 10  Évasion : script PowerShell obfusqué exécuté (ScriptBlock 4104)                  T1027,T1059.001
+w3 RunOnce cmdline                 -> 100704  niv 10  Persistance : écriture d'une clé Run/RunOnce par C:\Windows\System32\WindowsP T1547.001
+w3 RunOnce Sysmon13                -> 100720  niv 10  Persistance : valeur ajoutée dans une clé Run/RunOnce par C:\Windows\System32\ T1547.001
+w3 schtasks                        -> 92052   niv 4   Windows command prompt started by an abnormal process                            T1059.003
+w3 schtasks.exe child              -> 100705  niv 10  Persistance : tâche planifiée créée avec schtasks                                T1053.005
+w5 fodhelper reg                   -> (rien)
+w5 fodhelper Sysmon13              -> 92306   niv 12  C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe added to the regi T1548.002,T1112
+w5 fodhelper Sysmon13 default      -> 92305   niv 12  Command interpreter added to registry key associated to UAC bypass by auto-eleva T1548.002,T1112
+w5 fodhelper.exe start             -> 92056   niv 14  Powershell process invoked known auto-elevated utility FODHELPER.EXE, may have b T1548.002
+w5 cmd child of fodhelper          -> 92046   niv 12  Possible use of fodhelper.exe used to bypass UAC and execute of malicious softwa T1548.002
+w6 comsvcs ps                      -> 100707  niv 15  Vol d'identifiants : dump mémoire de LSASS via comsvcs.dll MiniDump              T1003.001
+w4 rundll32 child                  -> 100707  niv 15  Vol d'identifiants : dump mémoire de LSASS via comsvcs.dll MiniDump              T1003.001
+w4 lsass access (evt10)            -> 100721  niv 15  Vol d'identifiants : C:\Windows\System32\rundll32.exe a ouvert la mémoire de  T1003.001
+w4 dmp file (evt11)                -> 100723  niv 13  Vol d'identifiants : fichier de dump LSASS créé (C:\Users\student\AppData\Lo T1003.001
+w5 DownloadFile                    -> 100708  niv 10  Transfert d'outil : téléchargement de fichier par PowerShell                     T1105
+w5 UA HttpBrowser                  -> 100710  niv 12  C2 : requête HTTP avec un User-Agent de malware connu (HttpBrowser, Wget/1.9, Op T1071.001
+w5 powershell -> 10.8.0.4:8000     -> (rien)
+w5 file testfile.sh                -> (rien)
+deploy sandcat (curl)              -> 100762  niv 12  C2 : téléchargement de l'agent CALDERA (sandcat)                                 T1105,T1071.001
+1 cut /etc/passwd                  -> 100751  niv 7   Découverte : liste des comptes locaux (/usr/bin/cut /etc/passwd)                 T1087.001
+2 env                              -> 100752  niv 7   Découverte : variables d'environnement listées (/usr/bin/env)                    T1082
+3 find -perm -4000                 -> 100753  niv 8   Élévation de privilèges : recherche de binaires SUID/SGID (find -perm)           T1548.001
+4 sudo cat /etc/shadow (sudo)      -> 100754  niv 12  Vol d'identifiants : lecture de /etc/shadow (/usr/bin/sudo)                      T1003.008
+4 sudo journald                    -> 100770  niv 12  Vol d'identifiants : kali a lu /etc/shadow avec sudo (/usr/bin/cat /etc/shadow)  T1003.008
+4 cat /etc/shadow (cat)            -> 100754  niv 12  Vol d'identifiants : lecture de /etc/shadow (/usr/bin/cat)                       T1003.008
+4 openat shadow par cat            -> 100765  niv 12  Vol d'identifiants : /etc/shadow lu par /usr/bin/cat (auid 1000)                 T1003.008
+4 openat shadow par sudo (legit)   -> (rien)
+4 openat shadow par sshd (legit)   -> (rien)
+5 crontab -l                       -> (rien)
+5 crontab -                        -> 100755  niv 10  Persistance : crontab remplacée depuis l'entrée standard ou un fichier           T1053.003
+5 rename crontab                   -> 100766  niv 10  Persistance : tâche cron modifiée par /usr/bin/crontab (auid 1000)               T1053.003
+5 cron REPLACE journald            -> 2832    niv 5   Crontab entry changed.                                                           
+6 > .bash_history (O_TRUNC)        -> 100767  niv 10  Évasion : historique bash vidé ou supprimé par /usr/bin/dash                     T1070.003
+6 bash append (legit)              -> (rien)
+7 base64 -w 0 (encode)             -> (rien)
+7 base64 -d                        -> 100756  niv 8   Évasion : décodage base64 en ligne de commande                                   T1140,T1027
+7 /bin/bash (stdin)                -> 100757  niv 12  Exécution : commande décodée en base64 envoyée à un shell (base64 -d | bash)     T1059.004,T1027
+8 curl -A HttpBrowser              -> 100759  niv 12  C2 : User-Agent de malware connu (HttpBrowser, Wget/1.9, Opera/8.81) envoyé par  T1071.001
+8 curl -A Wget/1.9 (hex)           -> 100759  niv 12  C2 : User-Agent de malware connu (HttpBrowser, Wget/1.9, Opera/8.81) envoyé par  T1071.001
+9 curl -sO testfile.sh             -> 100760  niv 8   Transfert d'outil : fichier téléchargé avec /usr/bin/curl                        T1105
+9 chmod +x                         -> 100761  niv 12  Transfert d'outil : fichier téléchargé puis rendu exécutable (download and run)  T1105,T1059.004
+9 bash testfile.sh                 -> (rien)
+bruit : ls -la                     -> (rien)
+bruit : curl https (sans -o)       -> (rien)

@@ -40,7 +40,7 @@ import re
 import sys
 import uuid
 
-__version__ = "1.0.0"
+__version__ = "1.2.0"
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OPENCTI_NAMESPACE = uuid.UUID("00abedb4-aa42-466c-9c01-fed23315a9b7")
@@ -345,6 +345,8 @@ def _add_url(ex, value, cfg=None, alert=None, role="remote"):
 
 def _add_file(ex, name=None, hashes=None):
     hashes = clean_hashes(hashes)
+    # Wazuh double les antislashs des champs Windows (C:\\Windows) : on remet un seul \
+    name = re.sub(r"\\+", lambda m: "\\", name) if name else name
     path = name
     name = basename_any(name) if name else None
     if not hashes and not name:
@@ -368,6 +370,9 @@ def _add_technique(ex, tid, name=None, tactics=None):
     for ta in tactics or []:
         if ta not in t["tactics"]:
             t["tactics"].append(ta)
+
+
+URL_RE = re.compile(r"(https?://[^\s'\"\)\\`]+)")
 
 
 def extract(alert, cfg):
@@ -399,6 +404,7 @@ def extract(alert, cfg):
         if ev.get("queryName"):  # Event 22 = requête DNS
             _add_domain(ex, ev.get("queryName"))
         user = ev.get("user") or ev.get("targetUserName")
+        user = re.sub(r"\\+", lambda m: "\\", user) if user else user
         if user and user not in ("-", "SYSTEM", "NT AUTHORITY\\SYSTEM"):
             ex.users.add(user)
         # SwiftOnSecurity : RuleName "technique_id=T1059.001,technique_name=PowerShell"
@@ -407,8 +413,15 @@ def extract(alert, cfg):
         if m:
             n = re.search(r"technique_name=([^,]+)", rn)
             _add_technique(ex, m.group(1), n.group(1).strip() if n else None)
-        # URL éventuelle dans la ligne de commande (ex : Invoke-WebRequest http://...)
-        for u in re.findall(r"(https?://[^\s'\"\)]+)", ev.get("commandLine") or ""):
+        # URL éventuelle dans la ligne de commande ou le script PowerShell (4104)
+        # (ex : DownloadFile("http://...")). Wazuh garde les \" de l'événement : on coupe aussi sur \ et `
+        for txt in (ev.get("commandLine"), ev.get("scriptBlockText")):
+            for u in URL_RE.findall(txt or ""):
+                _add_url(ex, u, cfg, alert)
+
+    # --- auditd (Linux) : URL dans les arguments (curl -sO http://...) ------
+    if get(alert, "data.audit"):
+        for u in re.findall(r'a\d+="(https?://[^"\s]+)"', alert.get("full_log") or ""):
             _add_url(ex, u, cfg, alert)
 
     # --- Suricata (eve.json) / Snort / champs génériques -------------------

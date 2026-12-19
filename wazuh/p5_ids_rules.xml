@@ -405,7 +405,8 @@
     <description>ModSecurity : $(modsec.msg) ($(srcip))</description>
   </rule>
 
-  <!-- Requête bloquée (949110 : score d'anomalie dépassé, code 403) -->
+  <!-- Requête bloquée (949110 : score d'anomalie dépassé, code 403). Description :
+       "... (score $(modsec.score))" volontairement absent : un incident par IP. -->
   <rule id="100610" level="10">
     <if_sid>31333</if_sid>
     <description>ModSecurity : requête bloquée (403) depuis $(srcip)</description>
@@ -413,6 +414,51 @@
       <id>T1190</id>
     </mitre>
     <group>blocked,attack,p5_modsec_attack,</group>
+  </rule>
+
+  <!-- Type d'attaque bloquée, d'après l'URL complète (champ url, décodé depuis request:).
+       Chez P5 (CRS 3.3.9), error.log ne contient que la ligne de blocage 949110. -->
+  <rule id="100612" level="10">
+    <if_sid>100610</if_sid>
+    <url type="pcre2">(?i)(%27|')(%20|\+|\s)*(or|and|union|having|order(%20|\+)by)(%20|\+|\s|')|union(%20|\+|/\*\*/)+(all(%20|\+))?select|sleep(%20)*\(|benchmark\(|waitfor(%20|\+)delay|information_schema</url>
+    <description>ModSecurity : injection SQL bloquée depuis $(srcip)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>blocked,sqli,attack,p5_modsec_attack,</group>
+  </rule>
+
+  <rule id="100613" level="10">
+    <if_sid>100610</if_sid>
+    <url type="pcre2">(?i)(%3C|&lt;)(%2F|/)?(script|img|svg|iframe|body)|javascript(%3A|:)|on(error|load|mouseover)(%3D|=)|alert(\(|%28)</url>
+    <description>ModSecurity : XSS bloqué depuis $(srcip)</description>
+    <mitre>
+      <id>T1059.007</id>
+      <id>T1190</id>
+    </mitre>
+    <group>blocked,xss,attack,p5_modsec_attack,</group>
+  </rule>
+
+  <rule id="100614" level="10">
+    <if_sid>100610</if_sid>
+    <url type="pcre2">(?i)(%3B|;|%7C|\||%60|`|\$\(|%24%28)(%20|\+)*(id|whoami|uname|cat|wget|curl|nc|bash|sh|python\d?)(%20|\+|$|;|%3B|&amp;)</url>
+    <description>ModSecurity : injection de commande bloquée depuis $(srcip)</description>
+    <mitre>
+      <id>T1190</id>
+      <id>T1059</id>
+    </mitre>
+    <group>blocked,rce,attack,p5_modsec_attack,</group>
+  </rule>
+
+  <rule id="100615" level="10">
+    <if_sid>100610</if_sid>
+    <url type="pcre2">(?i)\.\./|%2e%2e(%2f|/)|\.\.%2f|/etc/(passwd|shadow)|/proc/self/</url>
+    <description>ModSecurity : traversée de répertoire / LFI bloquée depuis $(srcip)</description>
+    <mitre>
+      <id>T1190</id>
+      <id>T1083</id>
+    </mitre>
+    <group>blocked,lfi,attack,p5_modsec_attack,</group>
   </rule>
 
   <!-- Rafale d'attaques web : scanner automatisé (sqlmap, nikto...) -->
@@ -453,6 +499,51 @@
       <id>T1190</id>
     </mitre>
     <group>blocked,</group>
+  </rule>
+
+  <!-- Type d'attaque d'après les tags CRS des messages (le JSON garde toutes les règles
+       déclenchées, alors que le error.log de P5 n'a que le blocage 949110). -->
+  <rule id="100623" level="8">
+    <if_sid>100621</if_sid>
+    <field name="transaction.messages" type="pcre2">\battack-sqli\b</field>
+    <description>ModSecurity audit : injection SQL bloquée depuis $(transaction.client_ip) - $(transaction.request.uri)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>blocked,sqli,</group>
+  </rule>
+
+  <rule id="100624" level="8">
+    <if_sid>100621</if_sid>
+    <field name="transaction.messages" type="pcre2">\battack-xss\b</field>
+    <description>ModSecurity audit : XSS bloquée depuis $(transaction.client_ip) - $(transaction.request.uri)</description>
+    <mitre>
+      <id>T1059.007</id>
+      <id>T1190</id>
+    </mitre>
+    <group>blocked,xss,</group>
+  </rule>
+
+  <rule id="100625" level="8">
+    <if_sid>100621</if_sid>
+    <field name="transaction.messages" type="pcre2">\battack-rce\b</field>
+    <description>ModSecurity audit : injection de commande bloquée depuis $(transaction.client_ip) - $(transaction.request.uri)</description>
+    <mitre>
+      <id>T1190</id>
+      <id>T1059</id>
+    </mitre>
+    <group>blocked,rce,</group>
+  </rule>
+
+  <rule id="100626" level="8">
+    <if_sid>100621</if_sid>
+    <field name="transaction.messages" type="pcre2">\battack-lfi\b</field>
+    <description>ModSecurity audit : traversée de répertoire / LFI bloquée depuis $(transaction.client_ip) - $(transaction.request.uri)</description>
+    <mitre>
+      <id>T1190</id>
+      <id>T1083</id>
+    </mitre>
+    <group>blocked,lfi,</group>
   </rule>
 
   <rule id="100622" level="7">

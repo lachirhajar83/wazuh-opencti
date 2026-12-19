@@ -1,0 +1,20 @@
+## Règles auditd du labo CTI (kill chain CALDERA lin-killchain-demo)
+## Installées par install-agent-linux.sh dans /etc/audit/rules.d/cti-caldera.rules
+## Les clés cti_* sont lues par /var/ossec/etc/rules/caldera_rules.xml sur le manager.
+
+## Toute commande lancée par un utilisateur humain (auid >= 1000), même via sudo.
+## C'est ce qui voit cut /etc/passwd, env, find -perm, base64 -d, crontab -, curl, chmod...
+-a always,exit -F arch=b64 -S execve -F auid>=1000 -F auid!=4294967295 -k cti_exec
+-a always,exit -F arch=b32 -S execve -F auid>=1000 -F auid!=4294967295 -k cti_exec
+
+## T1003.008 : lecture de /etc/shadow et /etc/gshadow
+-w /etc/shadow -p r -k cti_shadow
+-w /etc/gshadow -p r -k cti_shadow
+
+## T1053.003 : modification des crontabs
+-w /var/spool/cron/crontabs -p wa -k cti_cron
+-w /etc/crontab -p wa -k cti_cron
+-w /etc/cron.d -p wa -k cti_cron
+
+## T1070.003 : historiques bash (une ligne par compte, ajoutées par le script)
+-w /root/.bash_history -p wa -k cti_histclear

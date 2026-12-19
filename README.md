@@ -46,6 +46,14 @@ systemd/                        timer systemd (30 min) + variante cron
 samples/indicators/             indicateurs OpenCTI d'exemple (test hors ligne)
 tests/test_cdb.py               tests hors ligne du flux retour
 install-cdb.sh                  installation du flux retour
+
+# Détection des kill chains CALDERA (P3) -> docs/CALDERA_COUVERTURE.md
+wazuh/caldera_rules.xml         règles 100700-100799 (Sysmon, PowerShell 4104, auditd, sudo, DVWA)
+install-caldera.sh              installation sur le manager (test + retour arrière)
+agents/linux/                   auditd pour la machine Linux visée (install-agent-linux.sh)
+agents/windows/                 enable-logging.ps1 : PowerShell 4104, audit 4698, Sysmon LSASS
+samples/caldera/                alertes et événements de test des deux kill chains
+tests/caldera/                  rejoue les événements dans un manager Wazuh (inject.py)
 ```
 
 ## 1. Tester sans OpenCTI (n'importe où, Python 3 seul)

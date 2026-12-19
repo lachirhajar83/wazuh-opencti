@@ -30,12 +30,31 @@
 <!--
   ModSecurity v3 (connecteur nginx) écrit chaque règle déclenchée dans
   /var/log/nginx/error.log :
-  2026/12/18 17:40:02 [error] 1234#1234: *12 [client 10.8.0.4] ModSecurity: Warning. ... [id "942100"] ... [msg "SQL Injection Attack Detected via libinjection"] ... [tag "attack-sqli"] ... [uri "/"] ..., client: 10.8.0.4, server: _, request: "GET /?id=1' HTTP/1.1", host: "10.8.0.6"
+  2026/12/18 16:01:19 [error] 338871#338871: *15 [client 10.8.0.4] ModSecurity: Access denied with code 403 (phase 2). Matched "Operator `Ge' ... [id "949110"] [msg "Inbound Anomaly Score Exceeded (Total Score: 8)"] ... [tag "attack-generic"] [hostname "10.8.0.6"] [uri "/"] ..., client: 10.8.0.4, server: _, request: "GET /?id=1'%20OR%20'1'='1 HTTP/1.1", host: "10.8.0.6"
+  (ligne réelle de P5, CRS 3.3.9 : chez elle seul le blocage 949110 est écrit,
+  pas les "Warning" par règle ; les règles 100612-100616 classent donc l'attaque
+  d'après l'URL.)
   Décodeur "frère" du nginx-errorlog-ip intégré (même nom, même parent) :
-  Wazuh applique les deux, on garde srcip et on ajoute modsec.*.
+  Wazuh applique les deux, on garde srcip et on ajoute modsec.id, modsec.msg,
+  modsec.severity, modsec.attack, modsec.uri, modsec.score et url (avec la query string).
 -->
 <decoder name="nginx-errorlog-ip">
   <parent>nginx-errorlog</parent>
   <regex type="pcre2">ModSecurity: .*?\[id "(\d+)"\].*?\[msg "([^"]*)"\](?:.*?\[severity "(\d+)"\])?(?:.*?\[tag "(attack-[^"]+)"\])?.*?\[uri "([^"]*)"\]</regex>
-  <order>modsec.id,modsec.msg,modsec.severity,modsec.attack,url</order>
+  <order>modsec.id,modsec.msg,modsec.severity,modsec.attack,modsec.uri</order>
+</decoder>
+
+<!-- URL complète avec la query string (le [uri] de ModSecurity n'a que le chemin,
+     ex. "/" pour "/?id=1' OR '1'='1"), utile pour classer l'attaque bloquée. -->
+<decoder name="nginx-errorlog-ip">
+  <parent>nginx-errorlog</parent>
+  <regex type="pcre2">ModSecurity: .*, request: "\S+ (\S+)</regex>
+  <order>url</order>
+</decoder>
+
+<!-- Score d'anomalie CRS (règle 949110 "Inbound Anomaly Score Exceeded (Total Score: 18)") -->
+<decoder name="nginx-errorlog-ip">
+  <parent>nginx-errorlog</parent>
+  <regex type="pcre2">ModSecurity: .*?Total Score: (\d+)</regex>
+  <order>modsec.score</order>
 </decoder>

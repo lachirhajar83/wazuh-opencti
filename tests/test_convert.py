@@ -56,6 +56,25 @@ class TestExtraction(unittest.TestCase):
         self.assertIn("T1059.001", ex.techniques)
         self.assertIn("T1027", ex.techniques)
 
+    def test_caldera_powershell_download_url(self):
+        # alerte réelle du manager (champs Windows avec \\ et \" comme Wazuh les produit)
+        b = co.build_bundle(load("caldera/win_powershell_download.json"), cfg())
+        patterns = [i["pattern"] for i in by_type(b, "indicator")]
+        self.assertIn("[url:value = 'http://10.8.0.4:8000/testfile.sh']", patterns)
+        self.assertIn("[ipv4-addr:value = '10.8.0.4']", patterns)
+        self.assertFalse(any("file:hashes" in p for p in patterns), patterns)  # powershell.exe de System32
+
+    def test_caldera_linux_curl_url(self):
+        ex = co.extract(load("caldera/lin_curl_download.json"), cfg())
+        self.assertEqual(ex.urls.get("http://10.8.0.4:8000/testfile.sh"), "remote")
+        self.assertEqual(ex.ips.get("10.8.0.4"), "remote")
+        self.assertIn("T1105", ex.techniques)
+
+    def test_caldera_lsass_incident(self):
+        b = co.build_bundle(load("caldera/win_lsass_comsvcs.json"), cfg())
+        self.assertTrue(by_type(b, "incident"))
+        self.assertIn("T1003.001", [a.get("x_mitre_id") or a["external_references"][0]["external_id"] for a in by_type(b, "attack-pattern")])
+
     def test_legit_powershell_not_indicator(self):
         b = co.build_bundle(load("sysmon_powershell_encoded.json"), cfg())
         patterns = [i["pattern"] for i in by_type(b, "indicator")]

@@ -1,0 +1,80 @@
+{
+  "timestamp": "2026-12-18T21:54:25.128+0000",
+  "rule": {
+    "level": 12,
+    "description": "Vol d'identifiants : lecture de /etc/shadow (/usr/bin/sudo)",
+    "id": "100754",
+    "mitre": {
+      "id": [
+        "T1003.008"
+      ],
+      "tactic": [
+        "Credential Access"
+      ],
+      "technique": [
+        "/etc/passwd and /etc/shadow"
+      ]
+    },
+    "firedtimes": 1,
+    "mail": true,
+    "groups": [
+      "linux",
+      "audit",
+      "caldera_cti",
+      "credential_access"
+    ]
+  },
+  "agent": {
+    "id": "003",
+    "name": "linux-ids",
+    "ip": "10.8.0.6"
+  },
+  "manager": {
+    "name": "e68e0c22a177"
+  },
+  "id": "1797630865.930541",
+  "full_log": "type=SYSCALL msg=audit(1797640105.105:105): arch=c000003e syscall=59 success=yes exit=0 a0=55d1 a1=55d2 a2=55d3 a3=0 items=2 ppid=4105 pid=5105 auid=1000 uid=1000 gid=1000 euid=1000 suid=1000 fsuid=1000 egid=1000 sgid=1000 fsgid=1000 tty=(none) ses=3 comm=\"sudo\" exe=\"/usr/bin/sudo\" subj=unconfined key=\"cti_exec\" type=EXECVE msg=audit(1797640105.105:105): argc=3 a0=\"sudo\" a1=\"cat\" a2=\"/etc/shadow\" type=CWD msg=audit(1797640105.105:105): cwd=\"/home/kali\" type=PATH msg=audit(1797640105.105:105): item=0 name=\"/usr/bin/sudo\" inode=1234 dev=08:01 mode=0100755 ouid=0 ogid=0 rdev=00:00 nametype=NORMAL cap_fp=0 cap_fi=0 cap_fe=0 cap_fver=0 cap_frootid=0 type=PROCTITLE msg=audit(1797640105.105:105): proctitle=7375646F00636174002F6574632F736861646F77",
+  "decoder": {
+    "parent": "auditd",
+    "name": "auditd"
+  },
+  "data": {
+    "audit": {
+      "type": "SYSCALL",
+      "id": "105",
+      "arch": "c000003e",
+      "syscall": "59",
+      "success": "yes",
+      "exit": "0",
+      "ppid": "4105",
+      "pid": "5105",
+      "auid": "1000",
+      "uid": "1000",
+      "gid": "1000",
+      "euid": "1000",
+      "suid": "1000",
+      "fsuid": "1000",
+      "egid": "1000",
+      "sgid": "1000",
+      "fsgid": "1000",
+      "tty": "(none)",
+      "session": "3",
+      "command": "sudo",
+      "exe": "/usr/bin/sudo",
+      "key": "cti_exec",
+      "execve": {
+        "argc": "3",
+        "a0": "sudo",
+        "a1": "cat",
+        "a2": "/etc/shadow"
+      },
+      "cwd": "/home/kali",
+      "file": {
+        "name": "/usr/bin/sudo",
+        "inode": "1234",
+        "mode": "0100755"
+      }
+    }
+  },
+  "location": "/var/log/audit/audit.log"
+}

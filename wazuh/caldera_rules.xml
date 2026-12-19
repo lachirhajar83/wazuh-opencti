@@ -1,0 +1,413 @@
+<!--
+  Règles CTI pour les kill chains CALDERA de P3 (lin-killchain-demo, win-killchain-demo)
+  Fichier manager : /var/ossec/etc/rules/caldera_rules.xml      IDs 100700-100799
+    100700-100749 Windows (Sysmon 1/3/10/11/13, PowerShell 4104)
+    100750-100789 Linux (auditd via agents/linux/cti-caldera.rules, sudo)
+    100790-100799 corrélations (kill chain, brute force DVWA)
+  Niveau >= 7 : envoyé à OpenCTI (attack-pattern + sighting)   Niveau >= 10 : Incident OpenCTI
+  Les chemins Windows arrivent avec des antislashs doublés (C:\\Windows) : on utilise \\+ dans les regex.
+-->
+
+<!-- ===================================================================== -->
+<!-- WINDOWS : Sysmon event 1 (création de processus)                      -->
+<!-- ===================================================================== -->
+<group name="windows,sysmon,caldera_cti,">
+
+  <!-- 1. Enumerate all accounts via PowerShell (Local) -->
+  <rule id="100700" level="7">
+    <if_sid>61603, 92025, 92028, 92042, 92069</if_sid>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(\bnet(1)?(\.exe)?\\?"?\s+(user|localgroup)\b|get-localuser|get-localgroupmember|get-localgroup\b|cmdkey(\.exe)?\s+/list|get-wmiobject\s+win32_useraccount|get-ciminstance\s+win32_useraccount)</field>
+    <description>Découverte : énumération des comptes locaux ($(win.eventdata.image))</description>
+    <mitre><id>T1087.001</id></mitre>
+    <group>discovery,caldera_step,</group>
+  </rule>
+
+  <!-- 2. operating system discovery -->
+  <rule id="100701" level="7">
+    <if_sid>61603, 92025, 92028, 92042, 92069</if_sid>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(win32_operatingsystem|\bsysteminfo(\.exe)?\b|get-computerinfo|\[environment\]::osversion)</field>
+    <description>Découverte : informations sur le système d'exploitation ($(win.eventdata.image))</description>
+    <mitre><id>T1082</id></mitre>
+    <group>discovery,caldera_step,</group>
+  </rule>
+
+  <!-- 3. PowerShell Command Execution (powershell.exe -e <base64>) -->
+  <rule id="100702" level="10">
+    <if_sid>61603, 92025, 92028, 92042, 92069</if_sid>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(powershell|pwsh)(\.exe)?\\?"?\s+(-\w+\s+)*-(e|ec|en|enc|enco|encod|encode|encoded|encodedc\w*)\s+[A-Za-z0-9+/=]{16,}</field>
+    <description>Exécution : PowerShell lancé avec une commande encodée en base64</description>
+    <mitre><id>T1059.001</id><id>T1027</id></mitre>
+    <group>execution,caldera_step,</group>
+  </rule>
+
+  <!-- 4. Obfuscated Command in PowerShell (opérateur -f, backticks, [char]) -->
+  <rule id="100703" level="10">
+    <if_sid>61603, 92025, 92028, 92042, 92069</if_sid>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)("(\{\d+\}){2,}\\?"\s*-f\s*'|"[a-z]+`[a-z`]+\\?"|\[char\]\s*\(\s*\$\w+::|::\\?"?t`?o`?i`?n`?t`?16)</field>
+    <description>Évasion : commande PowerShell obfusquée (concaténation -f, backticks)</description>
+    <mitre><id>T1027</id><id>T1059.001</id></mitre>
+    <group>defense_evasion,caldera_step,</group>
+  </rule>
+
+  <!-- 7. PowerShell Registry RunOnce (ligne de commande) -->
+  <rule id="100704" level="10">
+    <if_sid>61603, 92025, 92028, 92042, 92069</if_sid>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)((set-itemproperty|new-itemproperty|reg(\.exe)?\\?"?\s+add)\b.*currentversion\\+run(once|onceex|services|servicesonce)?\b|currentversion\\+run(once|onceex|services|servicesonce)?\b.*(set-itemproperty|new-itemproperty))</field>
+    <description>Persistance : écriture d'une clé Run/RunOnce par $(win.eventdata.image)</description>
+    <mitre><id>T1547.001</id></mitre>
+    <group>persistence,caldera_step,</group>
+  </rule>
+
+  <!-- 8. Scheduled task Local -->
+  <rule id="100705" level="10">
+    <if_sid>61603, 92025, 92028, 92042, 92069</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\+schtasks\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)/create\b</field>
+    <description>Persistance : tâche planifiée créée avec schtasks</description>
+    <mitre><id>T1053.005</id></mitre>
+    <group>persistence,caldera_step,</group>
+  </rule>
+
+  <rule id="100706" level="10">
+    <if_sid>61603, 92025, 92028, 92042, 92069</if_sid>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(register-scheduledtask|new-scheduledtaskaction)</field>
+    <description>Persistance : tâche planifiée créée avec PowerShell</description>
+    <mitre><id>T1053.005</id></mitre>
+    <group>persistence,caldera_step,</group>
+  </rule>
+
+  <!-- 6. Dump LSASS.exe Memory using comsvcs.dll -->
+  <rule id="100707" level="15">
+    <if_sid>61603, 92025, 92028, 92042, 92069</if_sid>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)comsvcs(\.dll)?[\\"',\s]+.*(minidump|#\s*24\b)</field>
+    <description>Vol d'identifiants : dump mémoire de LSASS via comsvcs.dll MiniDump</description>
+    <mitre><id>T1003.001</id></mitre>
+    <group>credential_access,caldera_step,</group>
+  </rule>
+
+  <!-- 10. Windows - PowerShell Download -->
+  <rule id="100708" level="10">
+    <if_sid>61603, 92025, 92028, 92042, 92069</if_sid>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(\.download(file|string|data)\s*\(|invoke-webrequest\b.*-outfile|\biwr\b.*-outfile|start-bitstransfer|certutil(\.exe)?.*-urlcache|bitsadmin(\.exe)?.*/transfer)</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)https?://</field>
+    <description>Transfert d'outil : téléchargement de fichier par PowerShell</description>
+    <mitre><id>T1105</id></mitre>
+    <group>command_and_control,caldera_step,</group>
+  </rule>
+
+  <!-- 9. Malicious User Agents - Powershell -->
+  <rule id="100709" level="7">
+    <if_sid>61603, 92025, 92028, 92042, 92069</if_sid>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(invoke-webrequest|invoke-restmethod|\biwr\b|\birm\b|curl(\.exe)?)\b.*(-useragent|-user-agent|\s-a\s)</field>
+    <description>C2 : requête HTTP avec un User-Agent personnalisé</description>
+    <mitre><id>T1071.001</id></mitre>
+    <group>command_and_control,</group>
+  </rule>
+
+  <rule id="100710" level="12">
+    <if_sid>100709</if_sid>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(HttpBrowser/|Wget/1\.9\+cvs|Opera/8\.81|\*&lt;\|&gt;\*)</field>
+    <description>C2 : requête HTTP avec un User-Agent de malware connu (HttpBrowser, Wget/1.9, Opera/8.81)</description>
+    <mitre><id>T1071.001</id></mitre>
+    <group>command_and_control,caldera_step,</group>
+  </rule>
+
+  <!-- Déploiement de l'agent CALDERA (sandcat) : pas dans la liste, mais précède tout le reste -->
+  <rule id="100711" level="12">
+    <if_sid>61603, 92025, 92028, 92042, 92069</if_sid>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(sandcat\.go|/file/download\b.*(platform|file))</field>
+    <description>C2 : téléchargement de l'agent CALDERA (sandcat)</description>
+    <mitre><id>T1105</id><id>T1071.001</id></mitre>
+    <group>command_and_control,caldera_agent,caldera_step,</group>
+  </rule>
+</group>
+
+<!-- ===================================================================== -->
+<!-- WINDOWS : autres événements Sysmon et PowerShell 4104                 -->
+<!-- ===================================================================== -->
+<group name="windows,sysmon,caldera_cti,">
+
+  <!-- 7. RunOnce vu par Sysmon 13 (RegistryEvent SetValue) -->
+  <!-- enfant de 92300 (règle intégrée niveau 0 qui capte déjà les clés Run et masque les règles sœurs) -->
+  <rule id="100720" level="10">
+    <if_sid>92300</if_sid>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\+currentversion\\+run(once|onceex|services|servicesonce)?\\+</field>
+    <description>Persistance : valeur ajoutée dans une clé Run/RunOnce par $(win.eventdata.image)</description>
+    <mitre><id>T1547.001</id></mitre>
+    <group>persistence,caldera_step,</group>
+  </rule>
+
+  <!-- 6. LSASS ouvert par rundll32/comsvcs (Sysmon 10 : il faut l'activer, voir agents/windows) -->
+  <rule id="100721" level="15">
+    <if_group>sysmon_event_10</if_group>
+    <field name="win.eventdata.targetImage" type="pcre2">(?i)\\+lsass\.exe$</field>
+    <field name="win.eventdata.sourceImage" type="pcre2">(?i)\\+(rundll32|procdump\w*|powershell|pwsh|taskmgr)\.exe$</field>
+    <description>Vol d'identifiants : $(win.eventdata.sourceImage) a ouvert la mémoire de LSASS</description>
+    <mitre><id>T1003.001</id></mitre>
+    <group>credential_access,caldera_step,</group>
+  </rule>
+
+  <rule id="100722" level="15">
+    <if_group>sysmon_event_10</if_group>
+    <field name="win.eventdata.targetImage" type="pcre2">(?i)\\+lsass\.exe$</field>
+    <field name="win.eventdata.callTrace" type="pcre2">(?i)(comsvcs\.dll|dbghelp\.dll|dbgcore\.dll)</field>
+    <description>Vol d'identifiants : accès à LSASS via une DLL de dump ($(win.eventdata.sourceImage))</description>
+    <mitre><id>T1003.001</id></mitre>
+    <group>credential_access,caldera_step,</group>
+  </rule>
+
+  <!-- 6. Fichier .dmp de LSASS créé (Sysmon 11) -->
+  <rule id="100723" level="13">
+    <if_group>sysmon_event_11</if_group>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)lsass[^\\]*\.dmp$</field>
+    <description>Vol d'identifiants : fichier de dump LSASS créé ($(win.eventdata.targetFilename))</description>
+    <mitre><id>T1003.001</id></mitre>
+    <group>credential_access,caldera_step,</group>
+  </rule>
+
+  <!-- Agent sandcat : processus lancé depuis C:\Users\Public qui se connecte au réseau (Sysmon 3).
+       ignore=1800 : sandcat contacte le serveur toutes les ~60 s, une alerte par 30 min suffit -->
+  <rule id="100724" level="10" ignore="1800">
+    <if_group>sysmon_event3</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)^c:\\+users\\+public\\+[^\\]+\.exe$</field>
+    <description>C2 : $(win.eventdata.image) (dossier Public) se connecte à $(win.eventdata.destinationIp):$(win.eventdata.destinationPort)</description>
+    <mitre><id>T1071.001</id></mitre>
+    <group>command_and_control,caldera_agent,caldera_step,</group>
+  </rule>
+
+  <!-- PowerShell ScriptBlock (4104) : même détection côté moteur PowerShell, utile si
+       la commande est passée autrement que par la ligne de commande -->
+  <rule id="100730" level="10">
+    <if_sid>91802</if_sid>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)("(\{\d+\}){2,}\\?"\s*-f\s*'|"[a-z]+`[a-z`]+\\?"|::\\?"?t`?o`?i`?n`?t`?16)</field>
+    <description>Évasion : script PowerShell obfusqué exécuté (ScriptBlock 4104)</description>
+    <mitre><id>T1027</id><id>T1059.001</id></mitre>
+    <group>defense_evasion,caldera_step,</group>
+  </rule>
+
+  <rule id="100731" level="15">
+    <if_sid>91802</if_sid>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)comsvcs(\.dll)?[\\"',\s]+.*minidump</field>
+    <description>Vol d'identifiants : dump LSASS via comsvcs.dll dans un script PowerShell (4104)</description>
+    <mitre><id>T1003.001</id></mitre>
+    <group>credential_access,caldera_step,</group>
+  </rule>
+
+  <rule id="100732" level="12">
+    <if_sid>91802</if_sid>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)-useragent\s+[\\"']*(HttpBrowser/|Wget/1\.9\+cvs|Opera/8\.81|\*&lt;\|&gt;\*)</field>
+    <description>C2 : User-Agent de malware connu dans un script PowerShell (4104)</description>
+    <mitre><id>T1071.001</id></mitre>
+    <group>command_and_control,caldera_step,</group>
+  </rule>
+
+  <rule id="100733" level="10">
+    <if_sid>91802</if_sid>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)\.download(file|string|data)\s*\(\s*[\\"']*https?://</field>
+    <description>Transfert d'outil : téléchargement de fichier dans un script PowerShell (4104)</description>
+    <mitre><id>T1105</id></mitre>
+    <group>command_and_control,caldera_step,</group>
+  </rule>
+</group>
+
+<!-- ===================================================================== -->
+<!-- LINUX : auditd (clés cti_* de agents/linux/cti-caldera.rules) + sudo   -->
+<!-- ===================================================================== -->
+<group name="linux,audit,caldera_cti,">
+
+  <!-- Base : toute commande lancée par un utilisateur humain (auid >= 1000) -->
+  <rule id="100750" level="0">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^cti_exec$</field>
+    <description>auditd : commande $(audit.exe) (auid $(audit.auid))</description>
+  </rule>
+
+  <!-- 1. Find local users : cut -d: -f1 /etc/passwd -->
+  <rule id="100751" level="7">
+    <if_sid>100750</if_sid>
+    <regex type="pcre2">a0="(\S*/)?(cut|awk|gawk|mawk|cat|getent|compgen)"( a\d+="\S+")* a\d+="(/etc/passwd|passwd)"</regex>
+    <description>Découverte : liste des comptes locaux ($(audit.exe) /etc/passwd)</description>
+    <mitre><id>T1087.001</id></mitre>
+    <group>discovery,caldera_step,</group>
+  </rule>
+
+  <!-- 2. Environment variables discovery : env / printenv sans argument -->
+  <rule id="100752" level="7">
+    <if_sid>100750</if_sid>
+    <regex type="pcre2">argc=1 a0="(\S*/)?(env|printenv)"</regex>
+    <description>Découverte : variables d'environnement listées ($(audit.exe))</description>
+    <mitre><id>T1082</id></mitre>
+    <group>discovery,caldera_step,</group>
+  </rule>
+
+  <!-- 3. Do reconnaissance for files that have the setuid bit set : find / -perm -4000 -->
+  <rule id="100753" level="8">
+    <if_sid>100750</if_sid>
+    <regex type="pcre2">a0="(\S*/)?find"( a\d+="\S+")* a\d+="-perm" a\d+="(-4000|/4000|-u=s|/u=s|-2000|/2000|-g=s|/6000|-6000)"</regex>
+    <description>Élévation de privilèges : recherche de binaires SUID/SGID (find -perm)</description>
+    <mitre><id>T1548.001</id></mitre>
+    <group>privilege_escalation,discovery,caldera_step,</group>
+  </rule>
+
+  <!-- 4. Access /etc/shadow (Local) : sudo cat /etc/shadow -->
+  <rule id="100754" level="12" ignore="30">
+    <if_sid>100750</if_sid>
+    <regex type="pcre2">a0="(\S*/)?(sudo|cat|head|tail|less|more|cp|dd|grep|egrep|awk|gawk|sed|strings|xxd|od|base64|tar|python[\d.]*|perl|vim?|nano|unshadow)"( a\d+="\S+")* a\d+="/etc/g?shadow"</regex>
+    <description>Vol d'identifiants : lecture de /etc/shadow ($(audit.exe))</description>
+    <mitre><id>T1003.008</id></mitre>
+    <group>credential_access,caldera_step,</group>
+  </rule>
+
+  <!-- 5. Create persistence cron job for current user : (crontab -l; echo ...) | crontab - -->
+  <rule id="100755" level="10">
+    <if_sid>100750</if_sid>
+    <regex type="pcre2">a0="(\S*/)?crontab"( a\d+="(-u|\S+)")* a\d+="(-|/\S+)"\s|argc=2 a0="(\S*/)?crontab" a1="-"</regex>
+    <description>Persistance : crontab remplacée depuis l'entrée standard ou un fichier</description>
+    <mitre><id>T1053.003</id></mitre>
+    <group>persistence,caldera_step,</group>
+  </rule>
+
+  <!-- 7. Obfuscated command line scripts : echo <b64> | base64 -d | /bin/bash -->
+  <rule id="100756" level="8">
+    <if_sid>100750</if_sid>
+    <regex type="pcre2">a0="(\S*/)?(base64|b64decode|openssl)"( a\d+="\S+")* a\d+="(-d|--decode|-D|-r)"</regex>
+    <description>Évasion : décodage base64 en ligne de commande</description>
+    <mitre><id>T1140</id><id>T1027</id></mitre>
+    <group>defense_evasion,caldera_step,</group>
+  </rule>
+
+  <rule id="100757" level="12" timeframe="15" ignore="60">
+    <if_sid>100750</if_sid>
+    <if_matched_sid>100756</if_matched_sid>
+    <same_location />
+    <regex type="pcre2">argc=1 a0="(\S*/)?(bash|sh|dash|zsh)"</regex>
+    <description>Exécution : commande décodée en base64 envoyée à un shell (base64 -d | bash)</description>
+    <mitre><id>T1059.004</id><id>T1027</id></mitre>
+    <group>execution,defense_evasion,caldera_step,</group>
+  </rule>
+
+  <!-- 8. Malicious User Agents - Nix : curl -s -A "HttpBrowser/1.0" ... -->
+  <rule id="100758" level="7">
+    <if_sid>100750</if_sid>
+    <regex type="pcre2">a0="(\S*/)?(curl|wget)"( a\d+=\S+)* a\d+="(-A|--user-agent|-U)"</regex>
+    <description>C2 : requête HTTP avec un User-Agent personnalisé ($(audit.exe))</description>
+    <mitre><id>T1071.001</id></mitre>
+    <group>command_and_control,</group>
+  </rule>
+
+  <!-- auditd écrit en hexadécimal les arguments qui contiennent des espaces :
+       576765742F312E392B637673 = "Wget/1.9+cvs", 4F706572612F382E3831 = "Opera/8.81" -->
+  <rule id="100759" level="12">
+    <if_sid>100758</if_sid>
+    <regex type="pcre2">a\d+=("HttpBrowser/|"\*&lt;\|&gt;\*"|576765742F312E392B637673|4F706572612F382E3831)</regex>
+    <description>C2 : User-Agent de malware connu (HttpBrowser, Wget/1.9, Opera/8.81) envoyé par $(audit.exe)</description>
+    <mitre><id>T1071.001</id></mitre>
+    <group>command_and_control,caldera_step,</group>
+  </rule>
+
+  <!-- 9. Linux Download File and Run : curl -sO http://.../testfile.sh; chmod +x; bash -->
+  <rule id="100760" level="8">
+    <if_sid>100750</if_sid>
+    <regex type="pcre2">(a0="(\S*/)?curl"( a\d+="\S+")* a\d+="(-\w*[oO]\w*|--output|--remote-name)"|a0="(\S*/)?wget")( a\d+="\S+")* a\d+="https?://</regex>
+    <description>Transfert d'outil : fichier téléchargé avec $(audit.exe)</description>
+    <mitre><id>T1105</id></mitre>
+    <group>command_and_control,caldera_step,</group>
+  </rule>
+
+  <rule id="100761" level="12" timeframe="60" ignore="60">
+    <if_sid>100750</if_sid>
+    <if_matched_sid>100760</if_matched_sid>
+    <same_location />
+    <regex type="pcre2">a0="(\S*/)?chmod"( a\d+="\S+")* a\d+="(\+x|[ugoa]*\+\w*x\w*|[0-7]?[157][0-7][0-7])"</regex>
+    <description>Transfert d'outil : fichier téléchargé puis rendu exécutable (download and run)</description>
+    <mitre><id>T1105</id><id>T1059.004</id></mitre>
+    <group>command_and_control,execution,caldera_step,</group>
+  </rule>
+
+  <!-- Déploiement de l'agent CALDERA (sandcat) : curl -H "file:sandcat.go" .../file/download -->
+  <rule id="100762" level="12">
+    <if_sid>100750</if_sid>
+    <regex type="pcre2">a0="(\S*/)?(curl|wget)"( a\d+="?\S+)* a\d+="(file:sandcat\.go|\S+/file/download)"</regex>
+    <description>C2 : téléchargement de l'agent CALDERA (sandcat)</description>
+    <mitre><id>T1105</id><id>T1071.001</id></mitre>
+    <group>command_and_control,caldera_agent,caldera_step,</group>
+  </rule>
+
+  <!-- 4. /etc/shadow ouvert en lecture par un outil qui n'est pas un composant d'authentification -->
+  <rule id="100765" level="12" ignore="30">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^cti_shadow$</field>
+    <field name="audit.exe" type="pcre2">/(cat|head|tail|less|more|cp|mv|dd|grep|egrep|awk|gawk|mawk|sed|strings|xxd|od|hexdump|base64|tar|zip|gzip|python[\d.]*|perl|ruby|php[\d.]*|nc|ncat|curl|wget|scp|rsync|vim?|nano|john|unshadow|bash|dash|sh|zsh)$</field>
+    <description>Vol d'identifiants : /etc/shadow lu par $(audit.exe) (auid $(audit.auid))</description>
+    <mitre><id>T1003.008</id></mitre>
+    <group>credential_access,caldera_step,</group>
+  </rule>
+
+  <!-- 5. crontab modifiée (fichiers de /var/spool/cron, /etc/cron*) -->
+  <rule id="100766" level="10" ignore="30">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^cti_cron$</field>
+    <field name="audit.success">^yes$</field>
+    <description>Persistance : tâche cron modifiée par $(audit.exe) (auid $(audit.auid))</description>
+    <mitre><id>T1053.003</id></mitre>
+    <group>persistence,caldera_step,</group>
+  </rule>
+
+  <!-- 6. Clear Bash history : cat /dev/null > ~/.bash_history
+       = ouverture avec O_TRUNC (bit 0x200 de a2 pour openat), truncate, unlink, rename -->
+  <rule id="100767" level="10">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^cti_histclear$</field>
+    <regex type="pcre2">syscall=(76|77|82|87|263|264|316|85) |syscall=257 success=\S+ exit=\S+ a0=\S+ a1=\S+ a2=[0-9a-fA-F]*[2367abefABEF][0-9a-fA-F]{2} </regex>
+    <description>Évasion : historique bash vidé ou supprimé par $(audit.exe)</description>
+    <mitre><id>T1070.003</id></mitre>
+    <group>defense_evasion,caldera_step,</group>
+  </rule>
+</group>
+
+<!-- sudo (journald/auth.log) : marche même sans auditd -->
+<group name="linux,sudo,caldera_cti,">
+  <rule id="100770" level="12">
+    <if_sid>5402,5403</if_sid>
+    <field name="command" type="pcre2">/etc/g?shadow\b</field>
+    <description>Vol d'identifiants : $(srcuser) a lu /etc/shadow avec sudo ($(command))</description>
+    <mitre><id>T1003.008</id></mitre>
+    <group>credential_access,caldera_step,</group>
+  </rule>
+</group>
+
+<!-- ===================================================================== -->
+<!-- CORRÉLATIONS                                                          -->
+<!-- ===================================================================== -->
+<group name="caldera_killchain,">
+  <!-- 6 détections sur la même machine en 10 min : chaîne d'attaque.
+       Le groupe caldera_step n'est mis que sur les règles « feuilles » : une règle de
+       fréquence devient enfant de toutes les règles du groupe et masquerait sinon
+       leurs propres enfants (100710, 100751-100762...). -->
+  <rule id="100790" level="13" frequency="6" timeframe="600" ignore="600">
+    <if_matched_group>caldera_step</if_matched_group>
+    <same_location />
+    <description>Chaîne d'attaque : au moins 6 détections CALDERA/MITRE sur la même machine en 10 minutes</description>
+    <group>attack_chain,</group>
+  </rule>
+</group>
+
+<!-- Brute force sur DVWA /vulnerabilities/brute/ (nginx access.log de P5), si le
+     User-Agent n'est pas déjà reconnu par 100650 (hydra, sqlmap, ...) -->
+<group name="web,accesslog,attack,caldera_cti,">
+  <rule id="100795" level="3">
+    <if_sid>31100,31108</if_sid>
+    <url>/vulnerabilities/brute/</url>
+    <regex type="pcre2">[?&amp;]password=</regex>
+    <description>Web : tentative de connexion sur DVWA brute ($(srcip))</description>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <rule id="100796" level="10" frequency="10" timeframe="60" ignore="120">
+    <if_matched_sid>100795</if_matched_sid>
+    <same_srcip />
+    <description>Web : brute force sur le formulaire DVWA depuis $(srcip)</description>
+    <mitre><id>T1110.001</id></mitre>
+    <group>authentication_failures,</group>
+  </rule>
+</group>

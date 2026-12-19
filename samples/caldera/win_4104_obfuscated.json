@@ -1,0 +1,72 @@
+{
+  "timestamp": "2026-12-18T21:53:48.539+0000",
+  "rule": {
+    "level": 10,
+    "description": "Évasion : script PowerShell obfusqué exécuté (ScriptBlock 4104)",
+    "id": "100730",
+    "mitre": {
+      "id": [
+        "T1027",
+        "T1059.001"
+      ],
+      "tactic": [
+        "Defense Evasion",
+        "Execution"
+      ],
+      "technique": [
+        "Obfuscated Files or Information",
+        "PowerShell"
+      ]
+    },
+    "firedtimes": 1,
+    "mail": false,
+    "groups": [
+      "windows",
+      "sysmon",
+      "caldera_cti",
+      "defense_evasion"
+    ]
+  },
+  "agent": {
+    "id": "002",
+    "name": "windows-sysmon",
+    "ip": "10.8.0.5"
+  },
+  "manager": {
+    "name": "e68e0c22a177"
+  },
+  "id": "1797630828.918527",
+  "full_log": "{\"win\":{\"system\":{\"providerName\":\"Microsoft-Windows-PowerShell\",\"providerGuid\":\"{a0c1853b-5c40-4b15-8766-3cf1c58f985a}\",\"eventID\":\"4104\",\"version\":\"1\",\"level\":\"5\",\"task\":\"2\",\"opcode\":\"15\",\"keywords\":\"0x0\",\"systemTime\":\"2026-12-19T10:01:08.0Z\",\"eventRecordID\":\"20008\",\"processID\":\"5000\",\"threadID\":\"5100\",\"channel\":\"Microsoft-Windows-PowerShell/Operational\",\"computer\":\"DESKTOP-P4\",\"severityValue\":\"VERBOSE\",\"message\":\"\\\"Creating Scriptblock text (1 of 1)\\\"\"},\"eventdata\":{\"messageNumber\":\"1\",\"messageTotal\":\"1\",\"scriptBlockText\":\"$cmDwhy =[TyPe](\\\\\\\"{0}{1}\\\\\\\" -f 'S','TrING')  ;   $pz2Sb0  =[TYpE](\\\\\\\"{1}{0}{2}\\\\\\\"-f'nv','cO','ert')  ;  &amp;(\\\\\\\"{0}{2}{3}{1}{4}\\\\\\\" -f'In','SiO','vOKe-EXp','ReS','n') (  (&amp;(\\\\\\\"{1}{2}{0}\\\\\\\"-f'blE','gET-','vaRIA')  ('CMdw'+'h'+'y')).\\\\\\\"v`ALUe\\\\\\\"::(\\\\\\\"{1}{0}\\\\\\\" -f'iN','jO').Invoke('',( (127, 162,151, 164,145 ,55 , 110 ,157 ,163)| .('%') { ( [CHAR] (  $Pz2sB0::\\\\\\\"t`OinT`16\\\\\\\"(( [sTring]${_}) ,8)))})) )\",\"scriptBlockId\":\"0f8c2c3e-1111-2222-3333-000000000008\"}}}",
+  "decoder": {
+    "name": "windows_eventchannel"
+  },
+  "data": {
+    "win": {
+      "system": {
+        "providerName": "Microsoft-Windows-PowerShell",
+        "providerGuid": "{a0c1853b-5c40-4b15-8766-3cf1c58f985a}",
+        "eventID": "4104",
+        "version": "1",
+        "level": "5",
+        "task": "2",
+        "opcode": "15",
+        "keywords": "0x0",
+        "systemTime": "2026-12-19T10:01:08.0Z",
+        "eventRecordID": "20008",
+        "processID": "5000",
+        "threadID": "5100",
+        "channel": "Microsoft-Windows-PowerShell/Operational",
+        "computer": "DESKTOP-P4",
+        "severityValue": "VERBOSE",
+        "message": "\"Creating Scriptblock text (1 of 1)\""
+      },
+      "eventdata": {
+        "messageNumber": "1",
+        "messageTotal": "1",
+        "scriptBlockText": "$cmDwhy =[TyPe](\\\"{0}{1}\\\" -f 'S','TrING')  ;   $pz2Sb0  =[TYpE](\\\"{1}{0}{2}\\\"-f'nv','cO','ert')  ;  &amp;(\\\"{0}{2}{3}{1}{4}\\\" -f'In','SiO','vOKe-EXp','ReS','n') (  (&amp;(\\\"{1}{2}{0}\\\"-f'blE','gET-','vaRIA')  ('CMdw'+'h'+'y')).\\\"v`ALUe\\\"::(\\\"{1}{0}\\\" -f'iN','jO').Invoke('',( (127, 162,151, 164,145 ,55 , 110 ,157 ,163)| .('%') { ( [CHAR] (  $Pz2sB0::\\\"t`OinT`16\\\"(( [sTring]${_}) ,8)))})) )",
+        "scriptBlockId": "0f8c2c3e-1111-2222-3333-000000000008"
+      }
+    }
+  },
+  "location": "EventChannel"
+}

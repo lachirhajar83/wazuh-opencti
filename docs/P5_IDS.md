@@ -42,7 +42,9 @@ le groupe `snort` (IP Snort comparées aux IOC OpenCTI).
 | ModSecurity (error.log) | 100602 RCE (CRS 932xxx) | 10 | T1190, T1059 |
 | ModSecurity (error.log) | 100606 scanner (913xxx) ; 100607 protocole (920/921) ; 100608 autres | 6 / 3 / 4 | T1595.002 |
 | ModSecurity (error.log) | 100610 requête bloquée 403 ; 100611 = 15 attaques en 1 min | 10 / 11 | T1190, T1595.002 |
+| ModSecurity (error.log) | 100612 SQLi, 100613 XSS, 100614 injection de commande, 100615 LFI bloquées (d'après l'URL) | 10 | T1190 (+T1059.007, T1059, T1083) |
 | ModSecurity (audit JSON) | 100620 transaction ; 100621 bloquée ; 100622 attaque NON bloquée | 3 / 7 / 7 | T1190 |
+| ModSecurity (audit JSON) | 100623 SQLi, 100624 XSS, 100625 RCE, 100626 LFI bloquées (tags CRS) | 8 | T1190 (+...) |
 | nginx access.log | 100650 outil d'attaque dans le User-Agent ; 100654 = 10 en 1 min | 8 / 10 | T1595.002 |
 | nginx access.log | 100651 SQLi encodée ; 100652 injection de commande ; 100653 fichier sensible | 7 / 8 / 6 | T1190, T1059, T1083 |
 | nginx access.log | 100655 attaque (100651/100652) qui a répondu 200 | 10 | T1190 |
@@ -52,15 +54,18 @@ ne contiennent que l'IP source, pour un incident par attaquant et non par requê
 Si l'IP est dans les listes CDB OpenCTI, la règle IOC (100920/100921/100930, niveau 12)
 remplace l'alerte : sighting seulement, pas d'incident (comportement de custom-opencti).
 
-Résultat des échantillons (`samples/p5_ids/`) :
+Résultat des échantillons (`samples/p5_ids/`). Les fichiers `real_*` sont les vraies
+lignes de P5 (18/12, CRS 3.3.9) :
 
 ```
+real_nginx_error    100612 (10) SQLi bloquée x2 | 100613 (10) XSS bloqué   (srcip 10.8.0.4, modsec.score 8/18)
+real_nginx_access   100650 (8) Nikto | 100651 (7) SQLi | 31103 (7) SQLi | 31105 (6) XSS | 31101 (5) 404
 suricata_eve.json   100500 (12) IoC CTI 10.8.0.6 -> 10.8.0.4 | 100510 (3) ping | 100512 (2) anomalie HTTP
                     100507 (6) ET SCAN | 100505 (10) attaque web | 100501 (13) C2 | 100921 (12) IOC OpenCTI
 snort_alert_fast    100556 (3) ping x3 | 100555 (6) scan nmap | 100551 (12) sid CTI | 100930 (12) IOC OpenCTI
 nginx_error_modsec  100600 (8) SQLi | 100610 (10) bloquée | 100602 (10) RCE | 100601 (8) XSS | 100606 (6) Nikto
 nginx_access.log    100650 (8) sqlmap | 100655 (10) cmd injection en 200 | 100653 (6) /.env | 100650 (8) Nikto
-modsec_audit.json   100621 (7) bloquée
+modsec_audit.json   100623 (8) SQLi bloquée
 ```
 
 Corrélations vérifiées avec des rafales : 100509, 100511, 100557, 100558, 100611, 100654.
@@ -76,8 +81,12 @@ Corrélations vérifiées avec des rafales : 100509, 100511, 100557, 100558, 100
   corrélations utilisent `same_field src_ip` car le json ne remplit pas `srcip`.
 * **Ordre des règles sœurs** : Wazuh teste d'abord le niveau le plus haut, d'où
   les `negate` sur PING / `SURICATA` dans les règles « reste » (100514/100515, 100559/100560).
-* **ModSecurity** : le connecteur nginx écrit chaque règle CRS déclenchée dans
-  `/var/log/nginx/error.log` avec l'IP client : c'est la source principale.
+* **ModSecurity** : chez P5 (CRS 3.3.9), `error.log` ne contient que la ligne de
+  blocage 949110 (« Inbound Anomaly Score Exceeded »), pas une ligne par règle CRS.
+  Le décodeur récupère donc l'URL complète depuis `request: "GET /?id=..."` (champ
+  `url`), le score (`modsec.score`) et le chemin (`modsec.uri`) ; 100612-100615
+  classent l'attaque d'après l'URL. Si des lignes « ModSecurity: Warning » arrivent
+  un jour, 100600-100608 les prennent. C'est la source principale (IP client).
   `modsec_audit.log` au format natif (sections `--xxxx-A--`...) est multi-lignes et
   inexploitable ligne par ligne. Deux choix :
   1. le plus simple : retirer ce `<localfile>` de l'agent ;
@@ -92,14 +101,34 @@ Corrélations vérifiées avec des rafales : 100509, 100511, 100557, 100558, 100
 
 ```xml
 <localfile><log_format>json</log_format>  <location>/var/log/suricata/eve.json</location></localfile>
-<localfile><log_format>syslog</log_format><location>/var/log/snort/alert_fast.txt</location></localfile>
-<localfile><log_format>syslog</log_format><location>/var/log/nginx/access.log</location></localfile>
+<localfile><log_format>snort-fast</log_format><location>/var/log/snort/alert_fast.txt</location></localfile>
+<localfile><log_format>apache</log_format><location>/var/log/nginx/access.log</location></localfile>  <!-- syslog marche aussi -->
 <localfile><log_format>syslog</log_format><location>/var/log/nginx/error.log</location></localfile>
-<!-- seulement si SecAuditLogFormat JSON : -->
+<!-- SecAuditLogFormat JSON est en place chez P5 : -->
 <localfile><log_format>json</log_format>  <location>/var/log/nginx/modsec_audit.log</location></localfile>
 ```
 
-Puis `sudo systemctl restart wazuh-agent`.
+C'est la configuration actuelle de P5 (vérifiée le 18/12), rien à changer.
+
+## 4 bis. modsec_audit.log vide ?
+
+Le 18/12, `head` sur ce fichier n'a rien affiché alors que ModSecurity bloquait.
+À faire sur la Kali de P5 :
+
+```bash
+sudo grep -E '^\s*SecAudit' /etc/nginx/modsecurity.conf      # Engine, Log, LogType, LogParts, Format
+grep -rn modsecurity_rules_file /etc/nginx/                     # bon fichier chargé ?
+ls -l /var/log/nginx/modsec_audit.log                           # nginx (www-data) peut écrire ?
+sudo nginx -t && sudo systemctl reload nginx
+curl -s -o /dev/null -w '%{http_code}\n' "http://10.8.0.6/?id=1%27%20OR%20%271%27=%271"   # attendu 403
+sudo tail -c 3000 /var/log/nginx/modsec_audit.log
+```
+
+Attendu : `SecAuditEngine RelevantOnly` (ou On), `SecAuditLogType Serial`,
+`SecAuditLog /var/log/nginx/modsec_audit.log`, `SecAuditLogFormat JSON`, et une
+ligne JSON par requête bloquée. Avec `SecAuditLogType Concurrent`, ModSecurity écrit
+un fichier par transaction dans `SecAuditLogStorageDir` et rien dans ce fichier.
+Si le fichier reste vide, ce n'est pas bloquant : le error.log suffit.
 
 ## 5. Vérifier l'agent 003 linux-ids
 
