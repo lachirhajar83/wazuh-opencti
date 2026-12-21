@@ -195,5 +195,57 @@ class TestPushAndSpool(unittest.TestCase):
         self.assertEqual(len(self.sent), 1)
 
 
+class TestReport(unittest.TestCase):
+    def report(self, b):
+        r = by_type(b, "report")
+        self.assertEqual(len(r), 1)
+        return r[0]
+
+    def test_report_content(self):
+        b = co.build_bundle(load("cowrie_file_download.json"), cfg())
+        r = self.report(b)
+        self.assertEqual(r["labels"], ["wazuh-confirmed", "opencti_ioc"])
+        self.assertEqual(r["report_types"], ["threat-report"])
+        self.assertEqual(r["object_marking_refs"], [co.TLP["amber"][0]])
+        self.assertEqual(r["published"], "2026-12-15T22:45:00.000Z")
+        ids = {o["id"] for o in b["objects"]}
+        self.assertTrue(set(r["object_refs"]) <= ids)
+        types = {i.split("--")[0] for i in r["object_refs"]}
+        self.assertTrue({"ipv4-addr", "url", "file", "indicator", "incident", "attack-pattern", "relationship"} <= types)
+
+    def test_same_window_same_report(self):
+        # cowrie_file_download 22:52:33, cowrie_login_success 22:50:02 => même quart d'heure (22:45)
+        a1, a2 = load("cowrie_file_download.json"), load("cowrie_login_success.json")
+        r1 = self.report(co.build_bundle(a1, cfg()))
+        self.assertEqual(r1["published"], "2026-12-15T22:45:00.000Z")
+        self.assertIn("22:45 UTC", r1["name"])
+        self.assertEqual(r1["id"], self.report(co.build_bundle(a2, cfg()))["id"])
+        a2["timestamp"] = "2026-12-15T23:00:00.000+0000"  # quart d'heure suivant
+        self.assertNotEqual(r1["id"], self.report(co.build_bundle(a2, cfg()))["id"])
+
+    def test_window_minutes_and_hour(self):
+        a = load("cowrie_file_download.json")
+        self.assertEqual(self.report(co.build_bundle(a, cfg(report_window="30")))["published"], "2026-12-15T22:30:00.000Z")
+        self.assertEqual(self.report(co.build_bundle(a, cfg(report_window="hour")))["published"], "2026-12-15T22:00:00.000Z")
+        self.assertEqual(self.report(co.build_bundle(a, cfg(report_window="n'importe")))["published"], "2026-12-15T22:45:00.000Z")
+
+    def test_window_alert_and_day(self):
+        a = load("cowrie_file_download.json")
+        self.assertIn("[1734303153.305001]", self.report(co.build_bundle(a, cfg(report_window="alert")))["name"])
+        self.assertEqual(self.report(co.build_bundle(a, cfg(report_window="day")))["published"], "2026-12-15T00:00:00.000Z")
+
+    def test_no_report_option(self):
+        self.assertFalse(by_type(co.build_bundle(load("cowrie_file_download.json"), cfg(create_report=False)), "report"))
+
+    def test_low_level_alert_linked_to_agent(self):
+        a = load("sysmon_powershell_encoded.json")
+        a["rule"]["level"] = 5  # pas d'incident
+        b = co.build_bundle(a, cfg())
+        self.assertFalse(by_type(b, "incident"))
+        agent = [o["id"] for o in by_type(b, "identity") if o["identity_class"] == "system"][0]
+        rels = [r for r in by_type(b, "relationship") if r["relationship_type"] == "related-to" and r["target_ref"] == agent]
+        self.assertEqual(len(rels), len([o for o in b["objects"] if o["type"] in ("ipv4-addr", "url", "file", "user-account")]))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

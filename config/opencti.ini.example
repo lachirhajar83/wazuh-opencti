@@ -23,6 +23,14 @@ include_private_ips = true
 ignore_ips = 127.0.0.1, 0.0.0.0, 10.8.0.1, 10.8.0.3
 # Exécutables légitimes : observable oui, indicateur non
 trusted_paths = c:\windows\system32\, c:\windows\syswow64\, c:\program files\, c:\program files (x86)\, /usr/bin/, /usr/sbin/, /bin/, /sbin/
+# Report STIX 2.1 qui regroupe les objets envoyés (OpenCTI peut ensuite l'exporter vers MISP)
+create_report = true
+# Durée d'un Report, par agent : nombre de minutes (15 par défaut, 30, 60...), ou alert | hour | day
+report_window = 15
+report_labels = wazuh-confirmed, opencti_ioc
+report_types = threat-report
+# Alerte sans Incident : relie chaque observable à la machine de l'agent (onglet Knowledge)
+link_observables_to_agent = true
 # white | green | amber | red
 tlp = amber
 author_name = Wazuh SIEM

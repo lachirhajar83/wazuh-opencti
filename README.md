@@ -18,6 +18,17 @@ Pour chaque alerte (au-dessus du niveau choisi dans `ossec.conf`) :
 | **Sighting** | « cet indicateur a été vu sur la machine `windows-sysmon` » |
 | **Incident** | Une alerte de niveau ≥ `incident_min_level` (10 par défaut), lié aux techniques, observables et à la machine visée |
 | **Identity** | `Wazuh SIEM` (auteur) et l'agent (type *system*) |
+| **Report** (`threat-report`) | Regroupe tous les objets ci-dessus. **Un Report par agent toutes les 15 minutes** : les alertes suivantes du même quart d'heure s'ajoutent au même Report. Labels `wazuh-confirmed`, `opencti_ioc`, marquage TLP:AMBER, pour l'export automatique OpenCTI → MISP |
+
+Les alertes sans Incident (niveau < `incident_min_level`, ou alertes du flux
+retour `opencti_ioc`) : leurs observables sont reliés à la machine de l'agent
+(`related-to`), pour que l'onglet *Knowledge* ne soit pas vide.
+
+Pourquoi un Report par quart d'heure et pas par alerte : une attaque CALDERA produit
+plus de 100 alertes IOC. Un Report par alerte noierait OpenCTI et MISP. Le
+Report d'un quart d'heure a un identifiant fixe (nom + heure de début : :00, :15, :30, :45), et
+OpenCTI ajoute les nouveaux objets au Report existant au lieu d'en créer un
+autre. Réglable avec `report_window` dans `opencti.ini` : un nombre de minutes (`15`, `30`, `60`...), ou `alert`, `hour`, `day`.
 
 Les identifiants STIX sont calculés comme OpenCTI le fait : renvoyer la même
 alerte deux fois ne crée **pas de doublon**, et `T1105` se rattache à la
@@ -124,6 +135,8 @@ Le token n'est **jamais** dans le code. Options utiles de `opencti.ini` :
 - `ignore_ips` : IP à ne jamais remonter (VPN `10.8.0.1`, manager `10.8.0.3`)
 - `include_private_ips = true` : obligatoire ici, tout le labo est en `10.8.0.x`
 - `tlp` : `white`, `green`, `amber` (défaut) ou `red`
+- `create_report`, `report_window`, `report_labels`, `report_types` : le Report
+  envoyé à MISP (voir plus haut)
 
 ## Commandes
 

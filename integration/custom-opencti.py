@@ -40,7 +40,7 @@ import re
 import sys
 import uuid
 
-__version__ = "1.2.0"
+__version__ = "1.3.1"
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OPENCTI_NAMESPACE = uuid.UUID("00abedb4-aa42-466c-9c01-fed23315a9b7")
@@ -73,6 +73,14 @@ DEFAULTS = {
         # fichiers légitimes (powershell.exe, cmd.exe...) : observable oui, indicateur non
         "trusted_paths": "c:\\windows\\system32\\, c:\\windows\\syswow64\\, c:\\program files\\, "
                          "c:\\program files (x86)\\, /usr/bin/, /usr/sbin/, /bin/, /sbin/",
+        # Report STIX 2.1 qui regroupe les objets envoyés (pour l'export OpenCTI -> MISP)
+        "create_report": "true",
+        # durée d'un Report, par agent : un nombre de minutes (15, 30, 60...), ou alert | hour | day
+        "report_window": "15",
+        "report_labels": "wazuh-confirmed, opencti_ioc",
+        "report_types": "threat-report",
+        # alerte sans Incident : relie quand même chaque observable à la machine (onglet Knowledge)
+        "link_observables_to_agent": "true",
         "tlp": "amber",
         "author_name": "Wazuh SIEM",
         "dashboard_url": "",
@@ -105,6 +113,11 @@ def load_config(path=None, api_key=None, hook_url=None):
         "include_private_ips": cp.getboolean("integration", "include_private_ips"),
         "ignore_ips": {i.strip() for i in cp.get("integration", "ignore_ips").split(",") if i.strip()},
         "trusted_paths": tuple(i.strip().lower() for i in cp.get("integration", "trusted_paths").split(",") if i.strip()),
+        "create_report": cp.getboolean("integration", "create_report"),
+        "report_window": cp.get("integration", "report_window").strip().lower(),
+        "report_labels": [i.strip() for i in cp.get("integration", "report_labels").split(",") if i.strip()],
+        "report_types": [i.strip() for i in cp.get("integration", "report_types").split(",") if i.strip()],
+        "link_observables_to_agent": cp.getboolean("integration", "link_observables_to_agent"),
         "tlp": cp.get("integration", "tlp").lower().strip(),
         "author_name": cp.get("integration", "author_name"),
         "dashboard_url": cp.get("integration", "dashboard_url").rstrip("/"),
@@ -153,7 +166,7 @@ def _uuid5(data):
 
 
 try:  # si pycti est là, on prend ses fonctions (identiques à la version d'OpenCTI)
-    from pycti import (AttackPattern, Identity, Incident, Indicator,
+    from pycti import (AttackPattern, Identity, Incident, Indicator, Report,
                        StixCoreRelationship, StixSightingRelationship)
     HAVE_PYCTI = True
 except Exception:  # pragma: no cover - dépend de l'installation
@@ -182,6 +195,12 @@ def id_incident(name, created):
     if HAVE_PYCTI:
         return Incident.generate_id(name, created)
     return "incident--" + _uuid5({"name": name.lower().strip(), "created": created})
+
+
+def id_report(name, published):
+    if HAVE_PYCTI:
+        return Report.generate_id(name, published)
+    return "report--" + _uuid5({"name": name.lower().strip(), "published": published})
 
 
 def id_relationship(rel_type, src, dst):
@@ -620,8 +639,48 @@ def build_bundle(alert, cfg, ex=None):
             rel("related-to", sco_id, inc_id)
         for ind in indicator_ids:
             rel("indicates", ind, inc_id)
+    elif cfg["link_observables_to_agent"]:
+        # pas d'Incident : on relie quand même les observables à la machine qui les a vus
+        for sco_id, _, _ in obs:
+            rel("related-to", sco_id, system_id, "Vu par Wazuh sur %s (règle %s)" % (agent_name, rule_id))
+
+    # Report : regroupe tous les objets de l'envoi (exporté ensuite vers MISP par OpenCTI)
+    if cfg["create_report"] and obs:
+        name, published, period = report_window(cfg["report_window"], ts, agent_name, alert_id)
+        refs = [o["id"] for o in objects if o["type"] != "marking-definition" and o["id"] != author_id]
+        add(dict({
+            "type": "report", "spec_version": "2.1", "id": id_report(name, published),
+            "created": published, "modified": ts, "name": name, "published": published,
+            "description": "IoC et techniques détectés par Wazuh sur l'agent %s (%s). "
+                           "Généré automatiquement par l'intégration Wazuh -> OpenCTI." % (agent_name, period),
+            "report_types": cfg["report_types"], "labels": cfg["report_labels"],
+            "confidence": 50, "object_refs": refs,
+        }, **common))
 
     return {"type": "bundle", "id": "bundle--" + str(uuid.uuid4()), "objects": objects}
+
+
+def report_window(window, ts, agent_name, alert_id):
+    """Nom + date du Report. Même fenêtre => même ID => OpenCTI ajoute les objets au Report existant."""
+    t = dt.datetime.strptime(ts, "%Y-%m-%dT%H:%M:%S.%fZ")
+    if window == "alert":
+        return ("Wazuh Alert — %s — %s [%s]" % (agent_name, t.strftime("%Y-%m-%d %H:%M:%S UTC"), alert_id),
+                ts, "alerte %s" % alert_id)
+    if window == "day":
+        start = t.replace(hour=0, minute=0, second=0, microsecond=0)
+        label, period = start.strftime("%Y-%m-%d"), "journée du %s UTC" % start.strftime("%Y-%m-%d")
+    else:
+        # fenêtre en minutes, alignée sur l'heure (15 => :00, :15, :30, :45)
+        minutes = 60 if window == "hour" else (int(window) if window.isdigit() and int(window) > 0 else 15)
+        minutes = min(minutes, 1440)
+        day = t.replace(hour=0, minute=0, second=0, microsecond=0)
+        slot = ((t.hour * 60 + t.minute) // minutes) * minutes
+        start = day + dt.timedelta(minutes=slot)
+        end = start + dt.timedelta(minutes=minutes) - dt.timedelta(seconds=1)
+        label = start.strftime("%Y-%m-%d %H:%M UTC")
+        period = "de %s à %s UTC" % (start.strftime("%Y-%m-%d %H:%M"), end.strftime("%H:%M:%S"))
+    return ("Wazuh Alert Batch — %s — %s" % (agent_name, label),
+            start.strftime("%Y-%m-%dT%H:%M:%S.000Z"), period)
 
 
 def data_get_input(alert):

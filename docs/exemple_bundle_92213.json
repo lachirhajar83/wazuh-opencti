@@ -1,6 +1,6 @@
 {
   "type": "bundle",
-  "id": "bundle--167dcdc3-c443-45fc-9194-97d05621cd36",
+  "id": "bundle--6a4df52c-4926-4824-bf57-477f7fe28cf9",
   "objects": [
     {
       "type": "marking-definition",
@@ -259,6 +259,43 @@
         "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82"
       ],
       "confidence": 50
+    },
+    {
+      "type": "report",
+      "spec_version": "2.1",
+      "id": "report--469c280d-a8b1-5f64-8779-ed1c5b005cdc",
+      "created": "2026-12-15T22:30:00.000Z",
+      "modified": "2026-12-15T22:41:03.512Z",
+      "name": "Wazuh Alert Batch — windows-sysmon — 2026-12-15 22:30 UTC",
+      "published": "2026-12-15T22:30:00.000Z",
+      "description": "IoC et techniques détectés par Wazuh sur l'agent windows-sysmon (de 2026-12-15 22:30 à 22:44:59 UTC). Généré automatiquement par l'intégration Wazuh -> OpenCTI.",
+      "report_types": [
+        "threat-report"
+      ],
+      "labels": [
+        "wazuh-confirmed",
+        "opencti_ioc"
+      ],
+      "confidence": 50,
+      "object_refs": [
+        "identity--186af786-a5f9-5434-8a74-fcef1ecae51e",
+        "attack-pattern--dbc7c019-d0f9-5f00-934c-eec125456205",
+        "attack-pattern--ae16eaf9-2344-57f1-b59f-aaebc86005f1",
+        "file--d4e1f0b4-93f5-5fd6-97bf-64ceddb167ee",
+        "file--31ed2805-5c58-55c6-83c6-97a49e77fb3c",
+        "user-account--d8e7694e-53ab-5579-a2bb-0e4d7e0a5ff9",
+        "incident--ac96eefd-0153-517c-ae1b-9e2dc6c18db9",
+        "relationship--dc7a13f8-9812-5b86-8cd1-e998988719f6",
+        "relationship--ef94165a-082e-5d1d-8f92-09adbac7bb5b",
+        "relationship--00fa3ee8-f330-5d0b-b59c-e453acab6fa9",
+        "relationship--260ceca0-ac35-5165-86aa-8633eeda4297",
+        "relationship--6771d4e8-00d8-5919-b7d5-95da6329a5ea",
+        "relationship--76493abe-9ddb-5048-83e2-49eb5b2d9601"
+      ],
+      "created_by_ref": "identity--ed4590ed-8dd3-5488-8fb0-9a8c4f0363ae",
+      "object_marking_refs": [
+        "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82"
+      ]
     }
   ]
 }
